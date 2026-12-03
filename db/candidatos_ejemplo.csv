@@ -1,0 +1,5 @@
+Nro candidato;Apellido;Nombre;Nro documento;Tipo documento;Fecha de nacimiento;Género;Nacionalidad;Email;Escolaridad;Eliminado
+1001;PEREZ;JUAN CARLOS;35111222;DNI;1990-05-14;H;ARGENTINA;juan.perez@mail.com;UNIVERSITARIO;False
+1006;MARTINEZ;VALENTINA;42555666;DNI;1999-03-25;M;ARGENTINA;valentina.martinez@mail.com;UNIVERSITARIO;False
+1007;SILVA;MATIAS;43666777;DNI;2000-08-12;H;ARGENTINA;matias.silva@mail.com;TERCIARIO;False
+1004;FERNANDEZ;SOFIA;41444555;DNI;1998-11-03;M;ARGENTINA;sofia.fernandez@mail.com;UNIVERSITARIO;True

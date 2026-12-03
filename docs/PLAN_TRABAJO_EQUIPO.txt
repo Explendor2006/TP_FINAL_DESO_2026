@@ -1,0 +1,229 @@
+================================================================================
+PLAN DE TRABAJO EN EQUIPO — TP FINAL DESARROLLO DE SOFTWARE 2026
+Proyecto: Gestión de Evaluaciones de Perfiles ("Capit@l Humano")
+Fecha límite de entrega: 13/12/2026
+Integrantes: Fabricio Mangioni | Thiago Beutel | Franco Chiani
+================================================================================
+
+1. ESTADO ACTUAL (FASE 0 COMPLETADA)
+--------------------------------------------------------------------------------
+Ya se encuentra implementado y verificado en el repositorio:
+- Base de datos PostgreSQL 16:
+  * docker-compose.yml
+  * db/01_schema.sql (todas las tablas del DER + grupo_opcion_respuesta / item_opcion_respuesta)
+  * db/02_seed.sql (datos iniciales completos para probar todos los CUs desde el día 1)
+- Backend (/api - Spring Boot 3.4.5, Java 21, JdbcTemplate, Swagger, Mockito, JaCoCo):
+  * Modelo completo del dominio + todas las interfaces I*DAO
+  * UsuarioDAORelacional, CandidatoDAORelacional, CuestionarioDAORelacional
+  * AdaptadorLDAP + GestorAutenticacion + AuthController (CU 01 completo)
+  * GestorAutenticacionTest (7/7 tests OK, >80% cobertura en JaCoCo)
+- Frontend (/frontend - Next.js 15 + TypeScript + Tailwind CSS):
+  * Pantalla de Login CU 01 (Consultor y Candidato) en src/app/page.tsx
+  * Dashboard base en src/app/dashboard/page.tsx
+  * Shell de Cuestionario en src/app/cuestionario/page.tsx
+
+Credenciales de prueba ya cargadas en db/02_seed.sql:
+- Consultor: usuario ADMIN / pass admin123  (o CONSULTOR1 / consultor123)
+- Candidato: tipo DNI / nro 35111222 / clave AB12CD34
+
+
+2. REGLAS DE ORO PARA NO PISARSE EN GIT
+--------------------------------------------------------------------------------
+1) Flujo de ramas (Gitflow / Feature Branch):
+   - Crear rama `develop` a partir de `main`.
+   - Toda tarea sale de `develop`: `feat/cuXX-descripcion`, `fix/...`, `test/...`.
+   - Commits con Conventional Commits: `feat(cu09): ...`, `fix(cu21): ...`, `test(cu26): ...`.
+   - Integrar mediante Pull Requests chicos y revisados por al menos 1 compañero.
+   - Antes de abrir PR: `git pull origin develop` + correr `mvn test jacoco:report` y `npm run build`.
+
+2) Propiedad exclusiva de clases DAO (NO crear el mismo *DAORelacional dos veces):
+   - Integrante 1 implementa: EmpresaDAORelacional, CompetenciaDAORelacional, FactorDAORelacional, PerfilDAORelacional.
+   - Integrante 2 implementa: GrupoOpcionRespuestaDAORelacional, PreguntaDAORelacional, AuditoriaDAORelacional.
+   - Integrante 3 implementa: EvaluacionDAORelacional, ConfiguracionSistemaDAORelacional, ResultadoDAORelacional.
+   - Ya implementados: UsuarioDAORelacional, CandidatoDAORelacional, CuestionarioDAORelacional.
+
+3) Propiedad exclusiva en Frontend:
+   - NO agregar nuevos endpoints dentro de `frontend/src/lib/api.ts` (dejarlo solo para `apiFetch` y CU 01).
+   - Cada uno crea su propio cliente HTTP en `frontend/src/lib/<modulo>Api.ts`.
+   - Cada uno trabaja en su propia ruta dentro de `frontend/src/app/<modulo>/page.tsx`.
+   - En `frontend/src/app/dashboard/page.tsx`, solo cambiar la tarjeta propia cuando su pantalla esté lista.
+
+4) Archivos compartidos (`db/01_schema.sql`, `db/02_seed.sql`, `api/pom.xml`):
+   - No modificarlos sin avisar antes al grupo.
+
+
+3. PATRONES DE DISEÑO DEL PROYECTO (1 OBLIGATORIO + 4 ADICIONALES)
+--------------------------------------------------------------------------------
+1. DAO (Obligatorio): Interfaces `I*DAO` + implementaciones `*DAORelacional`.
+2. Adapter (Estructural): `AdaptadorLDAP` (CU 01, hecho), `AdaptadorCSV` (CU 06, Int 1) y `AdaptadorExcel` (CU 25, Int 3).
+3. State (Comportamiento): Ciclo de vida de `Cuestionario` (ACTIVO -> EN_PROCESO -> COMPLETO / INCOMPLETO / SIN_CONTESTAR) en CU 26 (Int 3).
+4. Strategy (Comportamiento): Estrategia de cálculo/evaluación o criterio de ordenamiento en Orden de Mérito (CU 26 / CU 28, Int 3).
+5. Observer o Builder/Factory (Comportamiento/Creacional):
+   - Opción recomendada: Observer / EventListener de Spring (`ApplicationEventPublisher`) para desacoplar el registro de `Auditoria` cuando se dan de baja preguntas/factores/puestos (Int 2), o Builder para armar los bloques aleatorios del `Cuestionario` (Int 3).
+
+
+================================================================================
+4. DETALLE DE TAREAS POR INTEGRANTE
+================================================================================
+
+--------------------------------------------------------------------------------
+INTEGRANTE 1 — Acceso, Catálogo Base (Competencias, Factores, Puestos) y Candidatos
+--------------------------------------------------------------------------------
+Casos de Uso asignados:
+- CU 13: Dar de alta competencia (Solo Backend, probado por Swagger)
+- CU 17: Dar de alta factor (Solo Backend, probado por Swagger)
+- CU 09: Dar de alta puesto o función (Backend + Frontend)
+- CU 06: Importar candidatos desde CSV (Backend + Frontend)
+(Opcional de apoyo si queda tiempo: CU 08 consultar puestos para usar en CU 09).
+
+Orden recomendado de trabajo:
+  Paso A (Prioridad 1 — Desbloquea a Integrante 2 y 3):
+    Implementar y mergear a `develop` lo antes posible:
+    - `dao/impl/EmpresaDAORelacional.java`
+    - `dao/impl/CompetenciaDAORelacional.java`
+    - `dao/impl/FactorDAORelacional.java`
+    - `dao/impl/PerfilDAORelacional.java` (incluyendo competencias requeridas)
+
+  Paso B (CU 13 y CU 17 — Solo Backend):
+    - `service/GestorCompetencias.java` y `controller/CompetenciaController.java` (`GET/POST /api/competencias`, `GET/POST /api/factores`).
+    - Reglas de negocio de CU 13: código, nombre y descripción obligatorios; validar unicidad de código y nombre; datos literales en mayúsculas; tipo (`TECNICA` / `ACTITUDINAL`).
+    - Reglas de negocio de CU 17: código, nombre, descripción, competencia y nro de orden obligatorios; validar unicidad de código y nombre; validar que el `orden` no exista activo para esa competencia (`existeOrden`).
+
+  Paso C (CU 09 — Dar de alta puesto, Backend + Frontend):
+    - Backend: `service/GestorPuestos.java` y `controller/PuestoController.java` (`GET /api/empresas`, `GET/POST /api/puestos`).
+    - Reglas de negocio de CU 09: código, nombre, descripción, empresa y lista de competencias con ponderación mínima obligatorios; validar unicidad de código y nombre; una competencia puede aparecer una sola vez por puesto; ponderaciones entre 0 y 10.
+    - Frontend: `src/lib/puestosApi.ts` y `src/app/puestos/page.tsx` (selector de empresa, grilla dinámica de competencias con puntaje mínimo 0..10, mensajes detallando todas las omisiones, opción de cargar otro puesto "SI/NO").
+
+  Paso D (CU 06 — Importar candidatos, Backend + Frontend):
+    - Patrón Adapter: `adapter/IImportadorCandidatos.java` y `adapter/AdaptadorCSV.java`.
+    - Backend: `service/GestorCandidatos.java` (o método en `GestorEvaluacion`) y `controller/CandidatoController.java` (`POST /api/candidatos/importar` recibiendo `MultipartFile`, `GET /api/candidatos` para apoyar a CU 25).
+    - Reglas de negocio de CU 06:
+      * Archivo CSV separado por punto y coma (`;`), primera fila con encabezados.
+      * Columnas: `Nro candidato;Apellido;Nombre;Nro documento;Tipo documento;Fecha de nacimiento;Género;Nacionalidad;Email;Escolaridad;Eliminado`.
+      * Clave única de upsert: `nro_candidato`.
+      * Devolver estadística exacta: cantidad de creados, actualizados y eliminados (`Eliminado = True`).
+    - Frontend: `src/lib/candidatosApi.ts` y `src/app/candidatos/page.tsx` (selector de archivo `.csv`, indicador de progreso/carga mientras importa, resumen de creados/actualizados/eliminados y manejo de errores).
+
+Tests unitarios (JUnit 5 + Mockito — >= 80% cobertura):
+- Elegir `GestorPuestosTest.java` (o completar tests de `GestorCompetenciasTest.java`) y verificar en `api/target/site/jacoco/index.html` que supere el 80%.
+- Nota: `GestorAutenticacion` (CU 01) ya está al 100% de líneas / 83.3% ramas, pero cada integrante conviene que sume su propio `*Test.java` para cumplir holgadamente con los 3 archivos exigidos.
+
+
+--------------------------------------------------------------------------------
+INTEGRANTE 2 — Opciones de Respuesta y Banco de Preguntas
+--------------------------------------------------------------------------------
+Casos de Uso asignados:
+- CU 24: Gestionar opciones de respuestas (Backend + Frontend)
+- CU 29: Dar de alta opción de respuesta (Backend + Frontend)
+- CU 20: Gestionar preguntas (Backend + Frontend)
+- CU 21: Dar de alta pregunta (Backend + Frontend)
+- CU 22: Modificar pregunta (Backend + Frontend)
+- CU 23: Dar de baja pregunta (Backend + Frontend)
+- (Opcional si sobra tiempo al final: CU 33 Generar pregunta con IA).
+
+Orden recomendado de trabajo:
+  Paso A (DAOs propios):
+    - `dao/impl/GrupoOpcionRespuestaDAORelacional.java`
+    - `dao/impl/PreguntaDAORelacional.java` (persistiendo `pregunta` y sus `opcion_respuesta`)
+    - `dao/impl/AuditoriaDAORelacional.java`
+
+  Paso B (CU 24 y CU 29 — Opciones de Respuesta, Backend + Frontend):
+    - Backend: `service/GestorOpcionesRespuesta.java` y `controller/OpcionRespuestaController.java` (`GET/POST /api/opciones-respuesta`).
+    - Reglas de negocio de CU 24: búsqueda con criterio "contiene" por nombre (si está vacío devuelve todas).
+    - Reglas de negocio de CU 29: nombre, descripción y lista de ítems (orden de visualización + descripción) obligatorios; validar unicidad de nombre; orden de visualización consecutivo (1, 2, 3... sin saltos ni repetidos); descripción de ítem no repetida dentro del grupo.
+    - Frontend: `src/lib/opcionesApi.ts` y `src/app/opciones/page.tsx` (buscador + alta con tabla dinámica de ítems ordenados y validaciones).
+
+  Paso C (CU 20, 21, 22, 23 — Preguntas, Backend + Frontend):
+    - Backend: `service/GestorPreguntas.java` y `controller/PreguntaController.java` (`GET/POST/PUT/DELETE /api/preguntas`).
+    - Reglas de negocio:
+      * CU 20: búsqueda por filtros Competencia, Factor y Nombre de pregunta (criterio "contiene"), al menos un criterio (o mostrar listado filtrado).
+      * CU 21: al seleccionar Competencia cargar sus Factores; al seleccionar Grupo de Opción de Respuesta mostrar grilla de Orden (solo lectura), Descripción (solo lectura) y Ponderación (editable); validar campos obligatorios y longitudes; validar que no exista otra pregunta activa con el mismo nombre o enunciado para esa competencia y factor; **las ponderaciones deben ser >= 0 y sumar exactamente 10 puntos**.
+      * CU 22: Competencia y Factor son solo lectura; mismas validaciones de obligatoriedad, longitud, unicidad (excluyendo el propio id) y suma de ponderaciones = 10.
+      * CU 23: **baja lógica** (`activa = FALSE`) con confirmación y **registro en `auditoria`** (usuario que eliminó, fecha/hora, entidad `PREGUNTA`, acción `BAJA`). (Se puede usar Observer / `ApplicationEventPublisher` para el patrón de auditoría).
+    - Frontend: `src/lib/preguntasApi.ts` y `src/app/preguntas/page.tsx` (buscador + modales o subrutas para Alta/Edición con selector en cascada Competencia -> Factor, grilla de ponderaciones con indicador de suma = 10 en tiempo real, y confirmación de baja lógica).
+
+Tests unitarios (JUnit 5 + Mockito — >= 80% cobertura):
+- `GestorPreguntasTest.java`: cubrir búsqueda, alta válida, rechazo por suma != 10 o ponderación negativa, rechazo por pregunta duplicada, modificación y baja lógica con verificación de auditoría (`verify(auditoriaDAO).insertar(...)`).
+
+
+--------------------------------------------------------------------------------
+INTEGRANTE 3 — Evaluaciones, Cuestionario y Orden de Mérito
+--------------------------------------------------------------------------------
+Casos de Uso asignados:
+- CU 25: Evaluar candidatos (Backend + Frontend)
+- CU 26: Completar cuestionario (Backend + Frontend)
+- CU 28: Emitir orden de mérito (Backend + Frontend)
+
+Orden recomendado de trabajo:
+  Paso A (DAOs propios):
+    - `dao/impl/EvaluacionDAORelacional.java`
+    - `dao/impl/ConfiguracionSistemaDAORelacional.java`
+    - `dao/impl/ResultadoDAORelacional.java`
+    - Ampliar `CuestionarioDAORelacional.java` con métodos para guardar/leer `BloqueCuestionario` y `RespuestaCandidato` (avisando en `develop` si agrega métodos a `ICuestionarioDAO`).
+
+  Paso B (CU 25 — Evaluar candidatos, Backend + Frontend):
+    - Backend: `service/GestorEvaluacion.java` y `controller/EvaluacionController.java`.
+    - Reglas de negocio de CU 25:
+      * Buscar candidatos por apellido, nombre y/o nroCandidato (usa `ICandidatoDAO` ya hecho).
+      * Validar que ninguno de los candidatos seleccionados tenga un cuestionario `ACTIVO` o `EN_PROCESO` (si alguno tiene, rechazar indicando quiénes son).
+      * Seleccionar puesto/perfil y mostrar sus competencias requeridas; validar que **todas las competencias del puesto tengan al menos un factor activo con al menos 2 preguntas activas** (si falla, informar qué competencias no pueden evaluarse).
+      * Generar clave aleatoria alfanumérica de **8 caracteres** para cada candidato.
+      * Crear `Evaluacion` y un `Cuestionario` en estado `ACTIVO` por candidato usando los parámetros de `configuracion_sistema`.
+      * Patrón Adapter (opcional pero muy valorado): `IExportadorResultados` / `AdaptadorExcel` para descargar el listado con claves (`aaaa-mm-dd-hh-mm-NombreFuncion.xls` o `.xlsx`/`.csv`).
+    - Frontend: `src/lib/evaluacionesApi.ts` y `src/app/evaluaciones/page.tsx` (flujo guiado en 3 pasos: 1) buscar y agregar/quitar candidatos, 2) elegir puesto y ver competencias requeridas, 3) confirmar, ver tabla con claves generadas y botón de descarga).
+
+  Paso C (CU 26 — Completar cuestionario, Backend + Frontend):
+    - Backend: `service/GestorCuestionario.java` y `controller/CuestionarioController.java`.
+    - Patrón **State** para el ciclo de vida del `Cuestionario` (`ACTIVO`, `EN_PROCESO`, `COMPLETO`, `INCOMPLETO`, `SIN_CONTESTAR`):
+      * Al iniciar desde `ACTIVO`: verificar que no haya vencido el tiempo máximo en estado activo (`SIN_CONTESTAR`) ni superado `CANTIDAD_MAXIMA_ACCESOS` (`INCOMPLETO`).
+      * Mostrar instrucciones (`INSTRUCCIONES_CUESTIONARIO`). Al presionar Aceptar: seleccionar aleatoriamente `cant_preguntas_por_factor` (2) preguntas por cada factor evaluable de cada competencia del puesto, mezclarlas aleatoriamente, agruparlas en `BloqueCuestionario` de `cant_preguntas_por_bloque` (3) preguntas, registrar `fecha_inicio`, pasar a `EN_PROCESO` y persistir bloques/preguntas para que si vuelve a entrar vea exactamente el mismo cuestionario.
+      * Si ya estaba `EN_PROCESO`: verificar tiempo transcurrido desde `fecha_inicio <= tiempo_maximo` (si venció, pasar a `INCOMPLETO` y avisar) e incrementar `cantidad_accesos`. Posicionar en el primer bloque con `completado = FALSE`.
+      * Al enviar respuestas de un bloque: validar que **todas** las preguntas del bloque tengan respuesta seleccionada; guardar respuestas, marcar bloque `completado = TRUE` (**no permitir volver a bloques anteriores**).
+      * Al completar el último bloque: calcular puntajes con el algoritmo oficial y guardar `Resultado`, `ResultadoCompetencia` y `ResultadoFactor`, pasando el cuestionario a `COMPLETO`:
+        - Puntaje del Factor = (suma de ponderaciones de las respuestas del factor) / 2
+        - Puntaje de la Competencia = (suma de puntajes de sus factores evaluados) / (cantidad de factores evaluados)
+    - Frontend: reemplazar shell en `src/app/cuestionario/page.tsx` + `src/lib/cuestionarioApi.ts` (pantalla de instrucciones -> wizard por bloques con barra de avance, tiempo restante, validación de preguntas sin responder sin perder las ya marcadas, sin botón "Atrás").
+
+  Paso D (CU 28 — Emitir orden de mérito, Backend + Frontend):
+    - Backend: `service/GestorReportes.java` y `controller/ReporteController.java` (`GET /api/reportes/orden-merito`).
+    - Patrón **Strategy** para ordenar/clasificar candidatos en el ranking.
+    - Reglas de negocio de CU 28:
+      * Buscar puestos (código, nombre, empresa) mostrando cantidad de candidatos y evaluaciones completas.
+      * Seleccionar una o varias evaluaciones (o `TODAS`). Si el puesto no tiene evaluaciones, informar.
+      * Emitir listado con:
+        1. **Orden de mérito** (cuestionarios `COMPLETO` que alcanzan TODAS las ponderaciones mínimas del puesto, ordenados descendente por puntaje obtenido).
+        2. Candidatos con cuestionario `COMPLETO` que **no** alcanzaron las ponderaciones mínimas.
+        3. Resto de candidatos agrupados por estado (`ACTIVO`, `EN_PROCESO`, `INCOMPLETO`, `SIN_CONTESTAR`).
+      * Mostrar: tipo doc, nro doc, apellido, nombre, puntaje (solo si `COMPLETO`) y datos adicionales (completos: fecha inicio, fecha fin, cantidad de accesos; incompletos/otros: fecha inicio, último ingreso, cantidad de accesos).
+    - Frontend: `src/app/orden-merito/page.tsx` (filtros de puesto, selector de evaluaciones, tablas diferenciadas por grupo, botón Imprimir con `window.print()`).
+
+Tests unitarios (JUnit 5 + Mockito — >= 80% cobertura):
+- `GestorCuestionarioTest.java` y/o `GestorEvaluacionTest.java`: cubrir generación de bloques aleatorios, validación de tiempo máximo vencido (`INCOMPLETO`), validación de bloque incompleto, cálculo exacto de puntajes por factor y competencia, y transición a `COMPLETO`.
+
+
+================================================================================
+5. CRONOGRAMA SUGERIDO (03/12 AL 13/12)
+================================================================================
+- Jueves 03/12 (Hoy): Subir Fase 0 a `main`, crear `develop`, levantar PostgreSQL los 3. Int 1 arranca con los DAOs base.
+- Viernes 04/12: Int 1 mergea DAOs base + avanza con CU 13/17/09. Int 2 avanza CU 24/29. Int 3 avanza CU 25.
+- Sábado 05/12 - Domingo 06/12: Int 1 termina CU 09 y CU 06. Int 2 termina CU 20-23. Int 3 avanza CU 26.
+- Lunes 07/12 - Martes 08/12: Todos los CUs integrados en `develop` (backend + frontend). Int 3 termina CU 26 y CU 28.
+- Miércoles 09/12 - Jueves 10/12: Pruebas punta a punta del flujo completo (Importar -> Alta Puesto/Preguntas -> Evaluar -> Completar Cuestionario -> Orden de Mérito). Pulir validaciones y UX en Next.js.
+- Viernes 11/12 - Sábado 12/12: Tests unitarios con Mockito (verificar >= 80% en al menos 3 servicios en JaCoCo), Javadoc en clases/métodos, actualizar `README.md` con todos los endpoints de ejemplo y capturas/instrucciones.
+- Domingo 13/12 (Entrega): Merge `develop` -> `main`, prueba desde cero en limpio (`docker compose up -d` + `mvn test` + `mvn spring-boot:run` + `npm run dev`), subir link del repo público.
+
+
+================================================================================
+6. CHECKLIST FINAL DE ENTREGABLES (SEGÚN CONSIGNA)
+================================================================================
+[ ] Repositorio público en GitHub compartido con el grupo docente.
+[ ] Carpetas `/api` y `/frontend` funcionando localmente.
+[ ] Scripts SQL de creación de tablas (`/db/01_schema.sql`) y seed (`/db/02_seed.sql`).
+[ ] Todos los CUs implementados en backend: 01, 06, 09, 13, 17, 20, 21, 22, 23, 24, 29, 25, 26, 28.
+[ ] Frontend Next.js ejecutando mínimo: 01, 06, 09, 20, 21, 22, 23, 24, 29, 25, 26, 28.
+[ ] Patrón DAO + 4 patrones de diseño adicionales (Adapter, State, Strategy, Observer/Builder).
+[ ] >= 80% de cobertura en 3 archivos diferentes de la capa de servicio (JUnit + Mockito + JaCoCo).
+[ ] Swagger UI operativo + Javadoc en clases/métodos.
+[ ] README.md completo con instrucciones de BD/seed, backend, frontend, tests y endpoints de ejemplo.
+[ ] Diagramas de clases y secuencia en `/docs/diagramas`.
+================================================================================
