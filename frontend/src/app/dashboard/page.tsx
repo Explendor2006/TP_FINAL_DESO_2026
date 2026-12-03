@@ -44,13 +44,15 @@ const MODULOS: ModuloCard[] = [
     cu: "CU 25",
     titulo: "Evaluar Candidatos",
     descripcion: "Selección de candidatos, puesto y generación de claves.",
-    estado: "En desarrollo",
+    estado: "Listo",
+    href: "/evaluaciones",
   },
   {
     cu: "CU 28",
     titulo: "Emitir Orden de Mérito",
     descripcion: "Ranking por puntaje y estado de cuestionarios por puesto.",
-    estado: "En desarrollo",
+    estado: "Listo",
+    href: "/orden-merito",
   },
 ];
 
