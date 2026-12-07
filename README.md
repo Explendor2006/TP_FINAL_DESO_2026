@@ -32,21 +32,24 @@ TP_FINAL_DESO_2026/
 | CU 09 | Dar de alta puesto | Implementado | Implementado |
 | CU 13 | Dar de alta competencia | Implementado | — |
 | CU 17 | Dar de alta factor | Implementado | — |
-| CU 20 | Gestionar preguntas | Pendiente | Pendiente |
-| CU 21 | Dar de alta pregunta | Pendiente | Pendiente |
-| CU 22 | Modificar pregunta | Pendiente | Pendiente |
-| CU 23 | Dar de baja pregunta | Pendiente | Pendiente |
-| CU 24 | Gestionar opciones de respuestas | Pendiente | Pendiente |
-| CU 29 | Dar de alta opción de respuesta | Pendiente | Pendiente |
-| CU 25 | Evaluar candidatos | Pendiente | Pendiente |
-| CU 26 | Completar cuestionario | Pendiente | Pendiente |
-| CU 28 | Emitir orden de mérito | Pendiente | Pendiente |
+| CU 20 | Gestionar preguntas | Implementado | Implementado |
+| CU 21 | Dar de alta pregunta | Implementado | Implementado |
+| CU 22 | Modificar pregunta | Implementado | Implementado |
+| CU 23 | Dar de baja pregunta | Implementado | Implementado |
+| CU 24 | Gestionar opciones de respuestas | Implementado | Implementado |
+| CU 29 | Dar de alta opción de respuesta | Implementado | Implementado |
+| CU 25 | Evaluar candidatos | Implementado | Implementado |
+| CU 26 | Completar cuestionario | Implementado | Implementado |
+| CU 28 | Emitir orden de mérito | Implementado | Implementado |
 | CU 33 | Generar pregunta con IA *(opcional)* | Opcional | Opcional |
 
 ## Patrones de Diseño Implementados
 
 - **DAO (Data Access Object)** — Contratos `I*DAO` e implementaciones relacionales (`*DAORelacional` con `JdbcTemplate`) desacoplando los servicios de la persistencia en PostgreSQL.
-- **Adapter (Estructural)** — `IAutenticacionLDAP` / `AdaptadorLDAP` (CU 01) e `IImportadorCandidatos` / `AdaptadorCSV` (CU 06). *(Se sumarán Adapter Excel, State, Strategy y Auditoría en los módulos restantes).*
+- **Adapter (Estructural)** — `IAutenticacionLDAP` / `AdaptadorLDAP` (CU 01), `IImportadorCandidatos` / `AdaptadorCSV` (CU 06) y `IExportadorResultados` / `AdaptadorExcel` (CU 25).
+- **State (Comportamiento)** — Ciclo de vida de `Cuestionario` (`ACTIVO`, `EN_PROCESO`, `COMPLETO`, `INCOMPLETO`, `SIN_CONTESTAR`) mediante `EstadoCuestionarioState` (CU 26).
+- **Strategy (Comportamiento)** — Criterios intercambiables de ordenamiento y clasificación en Orden de Mérito (`EstrategiaOrdenMerito`: `OrdenMeritoPorPuntajeTotalStrategy` y `OrdenMeritoPorPorcentajeLogroStrategy`) (CU 28).
+- **Observer (Comportamiento)** — Desacoplamiento de auditoría mediante eventos de Spring (`EntidadAuditadaEvent` / `AuditoriaEventListener`) al dar de baja preguntas (CU 23).
 
 ## Ejecución Local
 
@@ -162,6 +165,118 @@ curl -X POST http://localhost:8080/api/puestos \
 ```bash
 curl -X POST http://localhost:8080/api/candidatos/importar \
   -F "archivo=@db/candidatos_ejemplo.csv"
+```
+
+### CU 24 y CU 29 — Opciones de Respuesta
+
+**1. Buscar grupos de opciones (`GET /api/opciones-respuesta`)**
+
+```bash
+curl "http://localhost:8080/api/opciones-respuesta?nombre=LIKERT"
+```
+
+**2. Alta de grupo de opciones (`POST /api/opciones-respuesta`)**
+
+```bash
+curl -X POST http://localhost:8080/api/opciones-respuesta \
+  -H "Content-Type: application/json" \
+  -d '{"nombre":"ESCALA 3 NIVELES","descripcion":"ESCALA BASICA","items":[{"orden":1,"descripcion":"BAJO"},{"orden":2,"descripcion":"MEDIO"},{"orden":3,"descripcion":"ALTO"}]}'
+```
+
+### CU 20, 21, 22 y 23 — Banco de Preguntas
+
+**1. Buscar preguntas (`GET /api/preguntas`)**
+
+```bash
+curl "http://localhost:8080/api/preguntas?competencia=PROYECTOS&nombre=WBS"
+```
+
+**2. Alta de pregunta (`POST /api/preguntas`)**
+
+```bash
+curl -X POST http://localhost:8080/api/preguntas \
+  -H "Content-Type: application/json" \
+  -d '{"idFactor":1,"idGrupoOpcion":1,"nombre":"PREGUNTA DEMO","enunciado":"¿ES UNA PREGUNTA DE PRUEBA?","descripcion":"DEMO","tipo":"SINGLE_CHOICE","ponderaciones":[{"orden":1,"puntaje":10.0},{"orden":2,"puntaje":0.0}]}'
+```
+
+**3. Modificar pregunta (`PUT /api/preguntas/{id}`)**
+
+```bash
+curl -X PUT http://localhost:8080/api/preguntas/1 \
+  -H "Content-Type: application/json" \
+  -d '{"idGrupoOpcion":1,"nombre":"WBS Y ALCANCE","enunciado":"¿LA WBS FORMA PARTE DEL ALCANCE?","descripcion":"ALCANCE","tipo":"SINGLE_CHOICE","ponderaciones":[{"orden":1,"puntaje":10.0},{"orden":2,"puntaje":0.0}]}'
+```
+
+**4. Baja lógica de pregunta con auditoría (`DELETE /api/preguntas/{id}`)**
+
+```bash
+curl -X DELETE "http://localhost:8080/api/preguntas/1?idUsuario=1"
+```
+
+### CU 25 — Evaluar Candidatos
+
+**1. Validar candidatos (`POST /api/evaluaciones/validar-candidatos`)**
+
+```bash
+curl -X POST http://localhost:8080/api/evaluaciones/validar-candidatos \
+  -H "Content-Type: application/json" \
+  -d '{"idsCandidatos":[4]}'
+```
+
+**2. Validar competencias del puesto (`GET /api/evaluaciones/puestos/{idPerfil}/validar-competencias`)**
+
+```bash
+curl http://localhost:8080/api/evaluaciones/puestos/1/validar-competencias
+```
+
+**3. Iniciar evaluación y generar claves (`POST /api/evaluaciones`)**
+
+```bash
+curl -X POST http://localhost:8080/api/evaluaciones \
+  -H "Content-Type: application/json" \
+  -d '{"idPerfil":1,"idConsultor":1,"idsCandidatos":[4]}'
+```
+
+**4. Exportar claves a Excel (`GET /api/evaluaciones/{idEvaluacion}/exportar-excel`)**
+
+```bash
+curl -OJ http://localhost:8080/api/evaluaciones/1/exportar-excel
+```
+
+### CU 26 — Completar Cuestionario
+
+**1. Consultar estado o retomar bloque (`GET /api/cuestionarios/{idCuestionario}`)**
+
+```bash
+curl http://localhost:8080/api/cuestionarios/1
+```
+
+**2. Aceptar instrucciones e iniciar (`POST /api/cuestionarios/{idCuestionario}/iniciar`)**
+
+```bash
+curl -X POST http://localhost:8080/api/cuestionarios/1/iniciar
+```
+
+**3. Responder bloque actual (`POST /api/cuestionarios/{idCuestionario}/bloques/{idBloque}/responder`)**
+
+```bash
+curl -X POST http://localhost:8080/api/cuestionarios/1/bloques/1/responder \
+  -H "Content-Type: application/json" \
+  -d '{"respuestas":[{"idPregunta":1,"idOpcion":1}]}'
+```
+
+### CU 28 — Emitir Orden de Mérito
+
+**1. Buscar puestos con evaluaciones (`GET /api/reportes/puestos`)**
+
+```bash
+curl "http://localhost:8080/api/reportes/puestos?codigo=PUE-DEV"
+```
+
+**2. Emitir reporte de orden de mérito (`GET /api/reportes/orden-merito`)**
+
+```bash
+curl "http://localhost:8080/api/reportes/orden-merito?idPerfil=1&criterio=PUNTAJE_TOTAL"
 ```
 
 ## Flujo de Trabajo con Git
