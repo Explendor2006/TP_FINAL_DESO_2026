@@ -32,13 +32,15 @@ const MODULOS: ModuloCard[] = [
     cu: "CU 20 / 21 / 22 / 23",
     titulo: "Gestionar Preguntas",
     descripcion: "Búsqueda, alta, modificación y baja lógica de preguntas.",
-    estado: "En desarrollo",
+    estado: "Listo",
+    href: "/preguntas",
   },
   {
     cu: "CU 24 / 29",
     titulo: "Opciones de Respuesta",
     descripcion: "Administración de plantillas de opciones de respuesta.",
-    estado: "En desarrollo",
+    estado: "Listo",
+    href: "/opciones",
   },
   {
     cu: "CU 25",
@@ -119,9 +121,8 @@ export default function DashboardPage() {
                     {m.cu}
                   </span>
                   <span
-                    className={`text-xs font-medium ${
-                      m.estado === "Listo" ? "text-emerald-700" : "text-amber-700"
-                    }`}
+                    className={`text-xs font-medium ${m.estado === "Listo" ? "text-emerald-700" : "text-amber-700"
+                      }`}
                   >
                     {m.estado}
                   </span>
