@@ -122,18 +122,30 @@ public class CandidatoDAORelacional implements ICandidatoDAO {
 
     @Override
     public List<Candidato> buscarPorCriterios(String apellido, String nombre, String nroCandidato) {
-        String sql = """
+        String apFiltro = (apellido == null || apellido.isBlank()) ? null : apellido.trim();
+        String nomFiltro = (nombre == null || nombre.isBlank()) ? null : nombre.trim();
+        String nroFiltro = (nroCandidato == null || nroCandidato.isBlank()) ? null : nroCandidato.trim();
+        StringBuilder sql = new StringBuilder("""
                 SELECT id_candidato, nro_candidato, apellido, nombre, tipo_documento, nro_documento,
                        fecha_nacimiento, genero, nacionalidad, email, escolaridad, eliminado
                 FROM candidato
                 WHERE eliminado = FALSE
-                  AND (? IS NULL OR UPPER(apellido) LIKE UPPER(CONCAT('%', ?, '%')))
-                  AND (? IS NULL OR UPPER(nombre) LIKE UPPER(CONCAT('%', ?, '%')))
-                  AND (? IS NULL OR nro_candidato LIKE CONCAT('%', ?, '%'))
-                ORDER BY apellido, nombre
-                """;
-        return jdbcTemplate.query(sql, CANDIDATO_ROW_MAPPER,
-                apellido, apellido, nombre, nombre, nroCandidato, nroCandidato);
+                """);
+        java.util.List<Object> params = new java.util.ArrayList<>();
+        if (apFiltro != null) {
+            sql.append(" AND UPPER(apellido) LIKE UPPER(CONCAT('%', ?, '%'))");
+            params.add(apFiltro);
+        }
+        if (nomFiltro != null) {
+            sql.append(" AND UPPER(nombre) LIKE UPPER(CONCAT('%', ?, '%'))");
+            params.add(nomFiltro);
+        }
+        if (nroFiltro != null) {
+            sql.append(" AND nro_candidato LIKE CONCAT('%', ?, '%')");
+            params.add(nroFiltro);
+        }
+        sql.append(" ORDER BY apellido, nombre");
+        return jdbcTemplate.query(sql.toString(), CANDIDATO_ROW_MAPPER, params.toArray());
     }
 
     @Override
