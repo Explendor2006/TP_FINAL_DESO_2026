@@ -85,6 +85,18 @@ public class CandidatoDAORelacional implements ICandidatoDAO {
     }
 
     @Override
+    public Optional<Candidato> buscarPorId(Long id) {
+        String sql = """
+                SELECT id_candidato, nro_candidato, apellido, nombre, tipo_documento, nro_documento,
+                       fecha_nacimiento, genero, nacionalidad, email, escolaridad, eliminado
+                FROM candidato
+                WHERE id_candidato = ?
+                """;
+        List<Candidato> resultados = jdbcTemplate.query(sql, CANDIDATO_ROW_MAPPER, id);
+        return resultados.stream().findFirst();
+    }
+
+    @Override
     public Optional<Candidato> buscarPorDocumento(TipoDocumento tipoDocumento, String nroDocumento) {
         String sql = """
                 SELECT id_candidato, nro_candidato, apellido, nombre, tipo_documento, nro_documento,
