@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import ThemeToggle from "@/components/ThemeToggle";
 import { ApiError } from "@/lib/api";
 import {
   iniciarCuestionario,
@@ -164,92 +165,161 @@ export default function CuestionarioPage() {
 
   if (!hydrated || !session || session.rol !== "CANDIDATO") {
     return (
-      <div className="flex min-h-screen items-center justify-center text-sm text-slate-600">
-        Verificando acceso al cuestionario...
+      <div className="flex min-h-screen items-center justify-center bg-canvas px-4 text-sm text-muted">
+        <div className="flex items-center gap-2.5 rounded-md border border-border bg-surface px-4 py-2.5">
+          <span className="h-2 w-2 animate-pulse rounded-full bg-accent" />
+          <span>Verificando acceso al cuestionario...</span>
+        </div>
       </div>
     );
   }
 
+  const enProceso = Boolean(estado && estado.estado === "EN_PROCESO" && estado.bloqueActual);
+  const tiempoCritico = segundosRestantes <= 300;
+  const progreso = estado
+    ? Math.min(100, Math.max(3, estado.porcentajeAvance))
+    : 0;
+  const respondidasEnBloque = estado?.bloqueActual
+    ? estado.bloqueActual.preguntas.filter((p) => respuestas[p.idPregunta] != null).length
+    : 0;
+  const totalEnBloque = estado?.bloqueActual?.preguntas.length ?? 0;
+
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-4xl items-center justify-between px-6 py-4">
-          <div>
-            <span className="rounded bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
-              CU 26 — Completar Cuestionario
-            </span>
-            <h1 className="mt-1 text-base font-bold text-slate-900">
-              {session.nombre} {session.apellido} · {session.identificador}
-            </h1>
+    <div className="min-h-screen bg-canvas text-ink">
+      {/* Barra superior sticky de sala de evaluación (Azul Noche Profundo) */}
+      <header className="sticky top-0 z-30 border-b border-sidebar-border bg-sidebar text-sidebar-ink shadow-sm">
+        <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-accent font-mono text-xs font-semibold text-white shadow-sm">
+                CH
+              </span>
+              <h1 className="truncate font-display text-sm font-semibold text-sidebar-ink sm:text-base">
+                {session.nombre} {session.apellido}
+              </h1>
+              <span className="hidden font-mono text-xs text-sidebar-muted sm:inline">
+                {session.identificador}
+              </span>
+            </div>
             {estado && (
-              <p className="text-xs text-slate-500">
-                Puesto: {estado.nombrePuesto} ({estado.nombreEmpresa}) · Accesos:{" "}
-                {estado.cantidadAccesos}/{estado.cantidadMaximaAccesos}
+              <p className="mt-1 truncate text-xs text-sidebar-muted">
+                {estado.nombrePuesto} ({estado.nombreEmpresa}) ·{" "}
+                <span className="font-mono tabular-nums">
+                  Accesos {estado.cantidadAccesos}/{estado.cantidadMaximaAccesos}
+                </span>
               </p>
             )}
           </div>
-          <button
-            type="button"
-            onClick={handleSalir}
-            className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
-          >
-            {estado?.estado === "EN_PROCESO" ? "Salir y continuar luego" : "Salir"}
-          </button>
+
+          <div className="flex items-center gap-2.5">
+            {enProceso && (
+              <div
+                aria-label="Tiempo restante"
+                className={`flex items-center gap-2 rounded-md border px-3 py-1.5 font-mono text-sm font-semibold tabular-nums ${
+                  tiempoCritico
+                    ? "border-danger-border bg-danger-soft text-danger"
+                    : "border-sidebar-border bg-sidebar-hover text-sidebar-ink"
+                }`}
+              >
+                <span
+                  className={`h-2 w-2 rounded-full ${
+                    tiempoCritico ? "animate-pulse bg-danger-solid" : "bg-[#3B82F6]"
+                  }`}
+                />
+                <span>{formatearTiempo(segundosRestantes)}</span>
+              </div>
+            )}
+
+            <ThemeToggle variant="compact" />
+
+            <button
+              type="button"
+              onClick={handleSalir}
+              className="inline-flex items-center justify-center rounded-md border border-sidebar-border bg-sidebar-hover px-3 py-1.5 text-xs font-medium text-sidebar-ink transition-colors hover:border-sidebar-muted/60 hover:bg-[#243754] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 sm:text-sm"
+            >
+              {estado?.estado === "EN_PROCESO" ? "Salir y continuar luego" : "Salir"}
+            </button>
+          </div>
         </div>
+
+        {/* Barra de progreso de 3px en Azul Cobalto */}
+        {enProceso && (
+          <div
+            className="h-[3px] w-full bg-sidebar-border"
+            role="progressbar"
+            aria-valuenow={estado?.porcentajeAvance ?? 0}
+            aria-valuemin={0}
+            aria-valuemax={100}
+          >
+            <div
+              className="h-full bg-accent transition-all duration-300"
+              style={{ width: `${progreso}%` }}
+            />
+          </div>
+        )}
       </header>
 
-      <main className="mx-auto max-w-4xl px-6 py-8">
+      <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
         {cargando ? (
-          <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-600 shadow-sm">
-            Cargando cuestionario...
+          <div className="panel flex items-center justify-center gap-3 p-10 text-sm text-muted">
+            <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-accent" />
+            <span>Cargando cuestionario...</span>
           </div>
         ) : (
           <>
             {error && (
-              <div className="mb-5 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+              <div className="alert-error mb-6" role="alert">
                 {error}
               </div>
             )}
 
             {/* ESTADO ACTIVO: INSTRUCCIONES */}
             {estado && estado.estado === "ACTIVO" && (
-              <section className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
-                <h2 className="text-xl font-bold text-slate-900">
+              <section className="panel p-6 sm:p-8">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="badge-accent font-mono">CU 26 · Evaluación asignada</span>
+                  <span className="font-mono text-xs tabular-nums text-muted">
+                    Accesos {estado.cantidadAccesos}/{estado.cantidadMaximaAccesos}
+                  </span>
+                </div>
+
+                <h2 className="mt-4 font-display text-xl font-semibold text-ink">
                   Cuestionario — Instrucciones
                 </h2>
-                <p className="mt-2 text-sm text-slate-600">
-                  Está a punto de comenzar la evaluación para{" "}
-                  <strong>{estado.nombrePuesto}</strong> ({estado.nombreEmpresa}).
+                <p className="mt-1.5 text-sm text-muted">
+                  Está por comenzar la evaluación para{" "}
+                  <strong className="font-medium text-ink">{estado.nombrePuesto}</strong>{" "}
+                  ({estado.nombreEmpresa}).
                 </p>
 
-                <div className="mt-5 rounded-xl border border-indigo-100 bg-indigo-50 p-5 text-sm leading-relaxed text-indigo-950">
+                <div className="mt-5 rounded-lg border border-accent-border bg-accent-soft p-5 text-sm leading-relaxed text-ink whitespace-pre-line">
                   {estado.instrucciones}
                 </div>
 
                 <dl className="mt-6 grid gap-4 sm:grid-cols-2">
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                    <dt className="text-xs font-medium uppercase text-slate-500">
+                  <div className="rounded-lg border border-border bg-elevated p-4">
+                    <dt className="text-xs font-medium text-muted">
                       Tiempo máximo total
                     </dt>
-                    <dd className="mt-1 text-lg font-bold text-slate-900">
+                    <dd className="mt-1 font-mono text-lg font-medium tabular-nums text-ink">
                       {estado.tiempoMaximoMinutos} minutos
                     </dd>
                   </div>
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                    <dt className="text-xs font-medium uppercase text-slate-500">
+                  <div className="rounded-lg border border-border bg-elevated p-4">
+                    <dt className="text-xs font-medium text-muted">
                       Cantidad máxima de accesos
                     </dt>
-                    <dd className="mt-1 text-lg font-bold text-slate-900">
+                    <dd className="mt-1 font-mono text-lg font-medium tabular-nums text-ink">
                       {estado.cantidadMaximaAccesos} ingresos
                     </dd>
                   </div>
                 </dl>
 
-                <div className="mt-8 flex justify-end gap-3">
+                <div className="mt-8 flex flex-wrap justify-end gap-3 border-t border-border pt-5">
                   <button
                     type="button"
                     onClick={handleSalir}
-                    className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+                    className="btn-secondary"
                   >
                     Cancelar
                   </button>
@@ -257,7 +327,7 @@ export default function CuestionarioPage() {
                     type="button"
                     disabled={enviando}
                     onClick={() => void handleAceptarInstrucciones()}
-                    className="rounded-lg bg-emerald-600 px-6 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                    className="btn-primary px-6"
                   >
                     {enviando ? "Iniciando..." : "Aceptar y comenzar"}
                   </button>
@@ -265,36 +335,32 @@ export default function CuestionarioPage() {
               </section>
             )}
 
-            {/* ESTADO EN_PROCESO: WIZARD POR BLOQUES */}
+            {/* ESTADO EN_PROCESO: WIZARD POR BLOQUES (SIN BOTÓN DE RETROCESO) */}
             {estado && estado.estado === "EN_PROCESO" && estado.bloqueActual && (
-              <form onSubmit={(e) => void handleEnviarBloque(e)} className="space-y-6">
-                {/* Barra de progreso y tiempo restante */}
-                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <p className="text-sm font-semibold text-slate-900">
-                        Bloque {estado.numeroBloqueActual} de {estado.totalBloques}
-                      </p>
-                      <p className="text-xs text-slate-500">
-                        Avance completado: {estado.porcentajeAvance}% · Una vez enviado el bloque no podrá volver atrás.
-                      </p>
-                    </div>
-                    <div
-                      className={`rounded-lg px-3 py-1.5 font-mono text-sm font-bold ${
-                        segundosRestantes <= 300
-                          ? "bg-rose-100 text-rose-800"
-                          : "bg-indigo-50 text-indigo-800"
-                      }`}
-                    >
-                      Tiempo restante: {formatearTiempo(segundosRestantes)}
-                    </div>
+              <form onSubmit={(e) => void handleEnviarBloque(e)} className="space-y-5">
+                <div className="panel flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+                  <div>
+                    <p className="font-display text-sm font-semibold text-ink sm:text-base">
+                      Bloque{" "}
+                      <span className="font-mono tabular-nums">
+                        {estado.numeroBloqueActual}
+                      </span>{" "}
+                      de{" "}
+                      <span className="font-mono tabular-nums">
+                        {estado.totalBloques}
+                      </span>
+                    </p>
+                    <p className="mt-0.5 text-xs text-muted">
+                      Avance completado:{" "}
+                      <span className="font-mono tabular-nums text-ink">
+                        {estado.porcentajeAvance}%
+                      </span>{" "}
+                      · Una vez enviado el bloque no podrá volver atrás.
+                    </p>
                   </div>
-                  <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-slate-200">
-                    <div
-                      className="h-full rounded-full bg-indigo-600 transition-all"
-                      style={{ width: `${Math.min(100, Math.max(5, estado.porcentajeAvance))}%` }}
-                    />
-                  </div>
+                  <span className="badge-neutral font-mono tabular-nums">
+                    {respondidasEnBloque}/{totalEnBloque} respondidas
+                  </span>
                 </div>
 
                 {/* Preguntas del bloque actual */}
@@ -304,39 +370,39 @@ export default function CuestionarioPage() {
                   return (
                     <article
                       key={pregunta.idPregunta}
-                      className={`rounded-2xl border bg-white p-6 shadow-sm ${
-                        falta ? "border-rose-400 ring-2 ring-rose-100" : "border-slate-200"
+                      className={`panel p-5 sm:p-6 transition-colors ${
+                        falta ? "border-danger ring-2 ring-danger/25" : "border-border"
                       }`}
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div>
-                          <span className="text-xs font-semibold uppercase text-indigo-600">
+                          <span className="font-mono text-xs font-semibold tabular-nums text-accent">
                             Pregunta {pregunta.orden}
                           </span>
-                          <h3 className="mt-1 text-base font-semibold text-slate-900">
+                          <h3 className="mt-1.5 font-display text-base font-medium leading-snug text-ink">
                             {pregunta.enunciado}
                           </h3>
                           {pregunta.descripcion && (
-                            <p className="mt-1 text-xs text-slate-500">{pregunta.descripcion}</p>
+                            <p className="mt-1.5 text-xs leading-relaxed text-muted">
+                              {pregunta.descripcion}
+                            </p>
                           )}
                         </div>
                         {falta && (
-                          <span className="shrink-0 rounded bg-rose-100 px-2 py-0.5 text-xs font-semibold text-rose-700">
-                            Sin responder
-                          </span>
+                          <span className="badge-danger shrink-0">Sin responder</span>
                         )}
                       </div>
 
-                      <div className="mt-4 space-y-2">
+                      <div className="mt-4 space-y-2.5">
                         {pregunta.opciones.map((opcion) => {
                           const checked = elegida === opcion.idOpcion;
                           return (
                             <label
                               key={opcion.idOpcion}
-                              className={`flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 text-sm transition ${
+                              className={`flex w-full cursor-pointer items-center gap-3.5 rounded-lg border px-4 py-3 text-sm transition-colors ${
                                 checked
-                                  ? "border-indigo-600 bg-indigo-50 font-medium text-indigo-950"
-                                  : "border-slate-200 hover:bg-slate-50"
+                                  ? "border-accent bg-accent-soft font-medium text-ink ring-1 ring-accent"
+                                  : "border-border bg-surface text-ink hover:border-border-strong hover:bg-elevated"
                               }`}
                             >
                               <input
@@ -347,9 +413,9 @@ export default function CuestionarioPage() {
                                 onChange={() =>
                                   handleSeleccionarOpcion(pregunta.idPregunta, opcion.idOpcion)
                                 }
-                                className="h-4 w-4 accent-indigo-600"
+                                className="h-4 w-4 shrink-0 accent-accent"
                               />
-                              <span>{opcion.texto}</span>
+                              <span className="leading-snug">{opcion.texto}</span>
                             </label>
                           );
                         })}
@@ -358,17 +424,17 @@ export default function CuestionarioPage() {
                   );
                 })}
 
-                <div className="flex justify-end">
+                <div className="flex justify-end pt-2">
                   <button
                     type="submit"
                     disabled={enviando}
-                    className="rounded-xl bg-indigo-600 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-50"
+                    className="btn-primary px-6 py-2.5"
                   >
                     {enviando
                       ? "Guardando..."
                       : estado.esUltimoBloque
                       ? "Finalizar cuestionario"
-                      : "Guardar bloque y continuar →"}
+                      : "Guardar bloque y continuar"}
                   </button>
                 </div>
               </form>
@@ -376,28 +442,69 @@ export default function CuestionarioPage() {
 
             {/* ESTADOS TERMINALES: COMPLETO / INCOMPLETO / SIN_CONTESTAR */}
             {estado && !estado.puedeContinuar && (
-              <section className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
-                <span
-                  className={`inline-block rounded-full px-3 py-1 text-xs font-bold ${
+              <section className="panel p-8 text-center sm:p-10">
+                <div
+                  className={`mx-auto flex h-12 w-12 items-center justify-center rounded-full border ${
                     estado.estado === "COMPLETO"
-                      ? "bg-emerald-100 text-emerald-800"
-                      : "bg-amber-100 text-amber-800"
+                      ? "border-success-border bg-success-soft text-success"
+                      : "border-warning-border bg-warning-soft text-warning"
                   }`}
                 >
-                  {estado.estado}
-                </span>
-                <h2 className="mt-4 text-xl font-bold text-slate-900">
+                  {estado.estado === "COMPLETO" ? (
+                    <svg
+                      viewBox="0 0 20 20"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      className="h-6 w-6"
+                      aria-hidden="true"
+                    >
+                      <path
+                        d="M5 10.5 8.5 14 15 6.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  ) : (
+                    <svg
+                      viewBox="0 0 20 20"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      className="h-6 w-6"
+                      aria-hidden="true"
+                    >
+                      <circle cx="10" cy="10" r="7" />
+                      <path d="M10 6.5V10l2.5 1.5" strokeLinecap="round" />
+                    </svg>
+                  )}
+                </div>
+
+                <div className="mt-4">
+                  <span
+                    className={`${
+                      estado.estado === "COMPLETO" ? "badge-success" : "badge-warning"
+                    } font-mono`}
+                  >
+                    {estado.estado}
+                  </span>
+                </div>
+
+                <h2 className="mt-4 font-display text-xl font-semibold text-ink">
                   {estado.estado === "COMPLETO"
-                    ? "El Cuestionario ha sido completado con éxito"
+                    ? "El cuestionario ha sido completado con éxito"
+                    : estado.estado === "INCOMPLETO"
+                    ? "Tiempo agotado o cuestionario finalizado"
                     : "Cuestionario finalizado"}
                 </h2>
-                <p className="mx-auto mt-2 max-w-lg text-sm text-slate-600">
+                <p className="mx-auto mt-2 max-w-lg text-sm leading-relaxed text-muted">
                   {estado.mensaje}
                 </p>
+
                 <button
                   type="button"
                   onClick={handleSalir}
-                  className="mt-6 rounded-lg bg-slate-900 px-6 py-2.5 text-sm font-semibold text-white hover:bg-slate-800"
+                  className="btn-primary mt-6 px-6 py-2.5"
                 >
                   Volver al inicio
                 </button>

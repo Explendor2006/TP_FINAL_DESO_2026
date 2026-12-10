@@ -1,8 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { ConsultorShell } from "@/components/ConsultorShell";
 import { ApiError } from "@/lib/api";
 import { buscarGruposOpciones, type GrupoOpcionDTO } from "@/lib/opcionesApi";
 import {
@@ -28,7 +27,6 @@ interface PonderacionFila {
 }
 
 export default function PreguntasPage() {
-  const router = useRouter();
   const { session, hydrated } = useAuth();
 
   // Filtros de búsqueda (CU 20)
@@ -62,12 +60,6 @@ export default function PreguntasPage() {
   const [erroresModal, setErroresModal] = useState<string[]>([]);
   const [guardando, setGuardando] = useState(false);
   const [mensajeExito, setMensajeExito] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (hydrated && (!session || session.rol !== "CONSULTOR")) {
-      router.replace("/");
-    }
-  }, [hydrated, session, router]);
 
   const cargarInicial = async () => {
     setCargando(true);
@@ -105,6 +97,7 @@ export default function PreguntasPage() {
   }, [ponderaciones]);
 
   const sumaEsValida = Math.abs(sumaPonderaciones - 10) < 1e-6;
+  const porcentajeBarra = Math.min(100, Math.max(0, (sumaPonderaciones / 10) * 100));
 
   const handleBuscar = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -309,150 +302,138 @@ export default function PreguntasPage() {
     }
   };
 
-  if (!hydrated || !session || session.rol !== "CONSULTOR") {
-    return (
-      <div className="flex min-h-screen items-center justify-center text-sm text-slate-600">
-        Verificando sesión...
-      </div>
-    );
-  }
-
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-          <div>
-            <h1 className="text-lg font-bold text-slate-900">
-              CU 20–23 — Gestionar Preguntas
-            </h1>
-            <p className="text-xs text-slate-500">
-              Búsqueda, alta, modificación y baja lógica con auditoría
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={abrirAlta}
-              className="rounded-lg bg-indigo-600 px-3.5 py-1.5 text-sm font-semibold text-white hover:bg-indigo-700"
-            >
-              + Nueva Pregunta
-            </button>
-            <Link
-              href="/dashboard"
-              className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
-            >
-              Volver al panel
-            </Link>
-          </div>
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-6xl space-y-6 px-6 py-8">
+    <ConsultorShell
+      title="Banco de preguntas"
+      description="Búsqueda, alta, modificación y baja lógica con registro de auditoría"
+      maxWidth="6xl"
+      actions={
+        <button type="button" onClick={abrirAlta} className="btn-primary">
+          + Nueva Pregunta
+        </button>
+      }
+    >
+      <div className="space-y-6">
         {errores.length > 0 && (
-          <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          <div className="alert-error space-y-1">
             {errores.map((e, i) => (
               <p key={i}>{e}</p>
             ))}
           </div>
         )}
 
-        {mensajeExito && (
-          <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm font-medium text-emerald-800">
-            {mensajeExito}
-          </div>
-        )}
+        {mensajeExito && <div className="alert-success">{mensajeExito}</div>}
 
-        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <form onSubmit={handleBuscar} className="grid gap-3 sm:grid-cols-4">
+        <section className="panel p-5">
+          <form onSubmit={handleBuscar} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <input
               type="text"
               value={filtroCompetencia}
               onChange={(e) => setFiltroCompetencia(e.target.value)}
               placeholder="Competencia (contiene)..."
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+              aria-label="Filtrar por competencia"
+              className="input-field"
             />
             <input
               type="text"
               value={filtroFactor}
               onChange={(e) => setFiltroFactor(e.target.value)}
               placeholder="Factor (contiene)..."
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+              aria-label="Filtrar por factor"
+              className="input-field"
             />
             <input
               type="text"
               value={filtroNombre}
               onChange={(e) => setFiltroNombre(e.target.value)}
               placeholder="Nombre pregunta (contiene)..."
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+              aria-label="Filtrar por nombre de pregunta"
+              className="input-field"
             />
-            <button
-              type="submit"
-              className="rounded-lg bg-slate-800 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-900"
-            >
-              Buscar (CU 20)
+            <button type="submit" className="btn-secondary w-full">
+              Buscar preguntas
             </button>
           </form>
         </section>
 
-        <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
+        <section className="panel overflow-hidden">
+          <div className="flex items-center justify-between border-b border-border px-5 py-3.5">
+            <div className="flex items-center gap-2">
+              <h2 className="font-display text-sm font-semibold text-ink">
+                Preguntas activas
+              </h2>
+              <span className="badge-neutral font-mono">CU 20</span>
+            </div>
+            <span className="badge-neutral font-mono tabular-nums">
+              {preguntas.length} {preguntas.length === 1 ? "pregunta" : "preguntas"}
+            </span>
+          </div>
+
           {cargando ? (
-            <p className="p-8 text-center text-sm text-slate-500">
+            <p className="px-6 py-12 text-center text-sm text-muted">
               Cargando banco de preguntas...
             </p>
           ) : preguntas.length === 0 ? (
-            <p className="p-8 text-center text-sm text-slate-500">
+            <p className="px-6 py-12 text-center text-sm text-muted">
               No se encontraron preguntas activas con los filtros aplicados.
             </p>
           ) : (
-            <div className="divide-y divide-slate-200">
+            <div className="divide-y divide-border">
               {preguntas.map((p) => (
                 <div
                   key={p.id}
-                  className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-start"
+                  className="flex flex-col justify-between gap-4 px-5 py-4 transition-colors hover:bg-elevated/85 sm:flex-row sm:items-start"
                 >
-                  <div className="space-y-1.5">
+                  <div className="min-w-0 flex-1 space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700">
+                      <span className="badge-accent">
                         {p.competenciaNombre ?? "COMPETENCIA"}
                       </span>
-                      <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
+                      <span className="badge-neutral">
                         {p.factorNombre ?? `Factor #${p.idFactor}`}
                       </span>
                       {p.grupoOpcionNombre && (
-                        <span className="rounded bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">
-                          {p.grupoOpcionNombre}
-                        </span>
+                        <span className="badge-warning">{p.grupoOpcionNombre}</span>
                       )}
                     </div>
-                    <h3 className="text-sm font-bold text-slate-900">{p.nombre}</h3>
-                    <p className="text-sm text-slate-700">{p.enunciado}</p>
-                    <div className="flex flex-wrap gap-2 pt-1">
+
+                    <div>
+                      <h3 className="text-sm font-semibold text-ink">{p.nombre}</h3>
+                      <p className="mt-1 text-sm leading-relaxed text-muted">
+                        {p.enunciado}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2 pt-0.5">
                       {p.opciones.map((op) => (
                         <span
                           key={op.id ?? op.orden}
-                          className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs text-slate-700"
+                          className="inline-flex items-center gap-1.5 rounded-md border border-border-strong bg-elevated px-2.5 py-1 text-xs text-ink"
                         >
-                          {op.orden}. {op.texto}{" "}
-                          <strong className="text-indigo-700">
+                          <span className="font-mono text-[11px] font-medium tabular-nums text-muted">
+                            {op.orden}.
+                          </span>
+                          <span>{op.texto}</span>
+                          <span className="font-mono text-[11px] font-semibold tabular-nums text-accent">
                             ({op.puntaje} pts)
-                          </strong>
+                          </span>
                         </span>
                       ))}
                     </div>
                   </div>
 
-                  <div className="flex shrink-0 gap-2">
+                  <div className="flex shrink-0 items-center gap-2">
                     <button
                       type="button"
                       onClick={() => abrirEdicion(p)}
-                      className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                      className="btn-secondary px-3 py-1.5 text-xs"
                     >
                       Modificar
                     </button>
                     <button
                       type="button"
                       onClick={() => setPreguntaAEliminar(p)}
-                      className="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100"
+                      className="btn-danger-outline px-3 py-1.5 text-xs"
                     >
                       Eliminar
                     </button>
@@ -462,45 +443,61 @@ export default function PreguntasPage() {
             </div>
           )}
         </section>
-      </main>
+      </div>
 
       {modoModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white p-6 shadow-xl">
-            <h2 className="text-base font-bold text-slate-900">
-              {modoModal === "ALTA"
-                ? "CU 21 — Nueva Pregunta"
-                : "CU 22 — Modificar Pregunta"}
-            </h2>
-
-            {erroresModal.length > 0 && (
-              <div className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
-                <ul className="list-disc pl-4">
-                  {erroresModal.map((e, i) => (
-                    <li key={i}>{e}</li>
-                  ))}
-                </ul>
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F1B2D]/60 p-4 backdrop-blur-[1px]"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="panel max-h-[90vh] w-full max-w-2xl overflow-y-auto bg-surface border border-border shadow-xl">
+            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-surface px-6 py-4">
+              <div className="flex items-center gap-2.5">
+                <h2 className="font-display text-base font-semibold text-ink">
+                  {modoModal === "ALTA" ? "Nueva pregunta" : "Modificar pregunta"}
+                </h2>
+                <span className="badge-neutral font-mono">
+                  {modoModal === "ALTA" ? "CU 21" : "CU 22"}
+                </span>
               </div>
-            )}
+              <button
+                type="button"
+                onClick={cerrarModal}
+                aria-label="Cerrar modal"
+                className="rounded-md p-1 text-muted transition-colors hover:bg-elevated hover:text-ink"
+              >
+                ✕
+              </button>
+            </div>
 
-            <form onSubmit={handleGuardarPregunta} className="mt-4 space-y-4">
-              <div className="grid gap-3 sm:grid-cols-2">
+            <form onSubmit={handleGuardarPregunta} className="space-y-4 p-6">
+              {erroresModal.length > 0 && (
+                <div className="alert-error text-xs">
+                  <ul className="list-disc space-y-0.5 pl-4">
+                    {erroresModal.map((e, i) => (
+                      <li key={i}>{e}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700">
-                    Competencia *
-                  </label>
+                  <label className="label-field">Competencia *</label>
                   {modoModal === "EDICION" ? (
                     <input
                       type="text"
                       disabled
+                      readOnly
                       value={preguntaEditando?.competenciaNombre ?? ""}
-                      className="mt-1 w-full rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-sm text-slate-600"
+                      className="input-field"
                     />
                   ) : (
                     <select
                       value={idCompetenciaSel}
                       onChange={(e) => void handleCambioCompetencia(e.target.value)}
-                      className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                      className="input-field"
                     >
                       <option value="">Seleccione competencia...</option>
                       {competencias.map((c) => (
@@ -513,22 +510,21 @@ export default function PreguntasPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-700">
-                    Factor *
-                  </label>
+                  <label className="label-field">Factor *</label>
                   {modoModal === "EDICION" ? (
                     <input
                       type="text"
                       disabled
+                      readOnly
                       value={preguntaEditando?.factorNombre ?? ""}
-                      className="mt-1 w-full rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-sm text-slate-600"
+                      className="input-field"
                     />
                   ) : (
                     <select
                       value={idFactorSel}
                       onChange={(e) => setIdFactorSel(e.target.value)}
                       disabled={!idCompetenciaSel}
-                      className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100"
+                      className="input-field"
                     >
                       <option value="">Seleccione factor...</option>
                       {factoresFormulario.map((f) => (
@@ -541,51 +537,64 @@ export default function PreguntasPage() {
                 </div>
               </div>
 
+              {modoModal === "EDICION" && (
+                <p className="text-xs text-muted">
+                  La competencia y el factor son de solo lectura una vez creada la pregunta.
+                </p>
+              )}
+
               <div>
-                <label className="block text-xs font-medium text-slate-700">
+                <label htmlFor="pregunta-nombre" className="label-field">
                   Nombre de la pregunta *
                 </label>
                 <input
+                  id="pregunta-nombre"
                   type="text"
                   maxLength={150}
                   value={nombre}
                   onChange={(e) => setNombre(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  placeholder="Título breve identificador"
+                  className="input-field"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700">
+                <label htmlFor="pregunta-enunciado" className="label-field">
                   Enunciado *
                 </label>
                 <textarea
+                  id="pregunta-enunciado"
                   rows={2}
                   value={enunciado}
                   onChange={(e) => setEnunciado(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  placeholder="Texto que leerá el candidato durante la evaluación"
+                  className="input-field resize-y"
                 />
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700">
+                  <label htmlFor="pregunta-descripcion" className="label-field">
                     Descripción (opcional)
                   </label>
                   <input
+                    id="pregunta-descripcion"
                     type="text"
                     value={descripcion}
                     onChange={(e) => setDescripcion(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    placeholder="Nota interna para consultores"
+                    className="input-field"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700">
-                    Grupo de Opciones de Respuesta *
+                  <label htmlFor="pregunta-grupo" className="label-field">
+                    Grupo de opciones de respuesta *
                   </label>
                   <select
+                    id="pregunta-grupo"
                     value={idGrupoSel}
                     onChange={(e) => handleCambioGrupo(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    className="input-field"
                   >
                     <option value="">Seleccione grupo...</option>
                     {gruposOpciones.map((g) => (
@@ -598,32 +607,43 @@ export default function PreguntasPage() {
               </div>
 
               {ponderaciones.length > 0 && (
-                <div className="rounded-lg border border-slate-200 p-4">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-slate-700">
-                      Ponderación por opción (debe sumar exactamente 10)
+                <div className="rounded-lg border border-border-strong bg-canvas p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-medium text-ink">
+                      Ponderación por opción (debe sumar exactamente 10.00)
                     </span>
                     <span
-                      className={`rounded px-2 py-0.5 text-xs font-bold ${
-                        sumaEsValida
-                          ? "bg-emerald-100 text-emerald-800"
-                          : "bg-red-100 text-red-700"
+                      className={`font-mono font-semibold tabular-nums ${
+                        sumaEsValida ? "badge-success" : "badge-danger"
                       }`}
                     >
                       Suma: {sumaPonderaciones.toFixed(2)} / 10.00
                     </span>
                   </div>
 
-                  <div className="mt-3 space-y-2">
+                  <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-border">
+                    <div
+                      className={`h-full transition-all duration-150 ${
+                        sumaEsValida
+                          ? "bg-success-solid"
+                          : sumaPonderaciones > 10
+                            ? "bg-danger-solid"
+                            : "bg-accent"
+                      }`}
+                      style={{ width: `${porcentajeBarra}%` }}
+                    />
+                  </div>
+
+                  <div className="mt-3 divide-y divide-border rounded-md border border-border bg-surface">
                     {ponderaciones.map((fila, idx) => (
                       <div
                         key={fila.orden}
-                        className="flex items-center justify-between gap-3 text-sm"
+                        className="flex items-center justify-between gap-3 px-3 py-2 text-sm"
                       >
-                        <span className="w-8 text-center font-medium text-slate-500">
-                          {fila.orden}
+                        <span className="w-7 font-mono text-xs tabular-nums text-muted">
+                          {fila.orden}.
                         </span>
-                        <span className="flex-1 text-slate-800">{fila.texto}</span>
+                        <span className="flex-1 text-ink">{fila.texto}</span>
                         <input
                           type="number"
                           step="0.5"
@@ -638,7 +658,8 @@ export default function PreguntasPage() {
                               )
                             );
                           }}
-                          className="w-24 rounded-lg border border-slate-300 px-2 py-1 text-right text-sm"
+                          aria-label={`Puntaje opción ${fila.orden}`}
+                          className="input-field w-24 py-1 text-right font-mono tabular-nums"
                         />
                       </div>
                     ))}
@@ -646,20 +667,24 @@ export default function PreguntasPage() {
                 </div>
               )}
 
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex justify-end gap-2.5 border-t border-border pt-4">
                 <button
                   type="button"
                   onClick={cerrarModal}
-                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+                  className="btn-secondary"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={guardando}
-                  className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                  className="btn-primary"
                 >
-                  {guardando ? "Guardando..." : "Aceptar"}
+                  {guardando
+                    ? "Guardando..."
+                    : modoModal === "ALTA"
+                      ? "Crear pregunta"
+                      : "Guardar cambios"}
                 </button>
               </div>
             </form>
@@ -668,21 +693,30 @@ export default function PreguntasPage() {
       )}
 
       {preguntaAEliminar && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
-            <h2 className="text-base font-bold text-slate-900">
-              CU 23 — Confirmar Baja Lógica
-            </h2>
-            <p className="mt-2 text-sm text-slate-600">
-              ¿Está seguro de dar de baja la pregunta{" "}
-              <strong>{preguntaAEliminar.nombre}</strong>? Esta acción quedará
-              registrada en auditoría.
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F1B2D]/60 p-4 backdrop-blur-[1px]"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="panel w-full max-w-md bg-surface border border-border p-6 shadow-xl">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-base font-semibold text-ink">
+                Confirmar baja lógica
+              </h2>
+              <span className="badge-danger font-mono">CU 23</span>
+            </div>
+            <p className="mt-3 text-sm leading-relaxed text-muted">
+              ¿Estás seguro de dar de baja la pregunta{" "}
+              <strong className="font-medium text-ink">
+                {preguntaAEliminar.nombre}
+              </strong>
+              ? Esta acción quedará registrada en auditoría.
             </p>
-            <div className="mt-5 flex justify-end gap-2">
+            <div className="mt-5 flex justify-end gap-2.5 border-t border-border pt-4">
               <button
                 type="button"
                 onClick={() => setPreguntaAEliminar(null)}
-                className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+                className="btn-secondary"
               >
                 Cancelar
               </button>
@@ -690,14 +724,14 @@ export default function PreguntasPage() {
                 type="button"
                 onClick={() => void confirmarBajaLogica()}
                 disabled={guardando}
-                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+                className="inline-flex items-center justify-center rounded-md bg-danger-solid px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger/50 disabled:cursor-not-allowed disabled:opacity-55"
               >
-                {guardando ? "Eliminando..." : "Confirmar Baja"}
+                {guardando ? "Eliminando..." : "Confirmar baja"}
               </button>
             </div>
           </div>
         </div>
       )}
-    </div>
+    </ConsultorShell>
   );
 }

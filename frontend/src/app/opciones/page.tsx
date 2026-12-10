@@ -1,8 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { ConsultorShell } from "@/components/ConsultorShell";
 import { ApiError } from "@/lib/api";
 import {
   buscarGruposOpciones,
@@ -17,7 +16,6 @@ interface ItemFila {
 }
 
 export default function OpcionesRespuestaPage() {
-  const router = useRouter();
   const { session, hydrated } = useAuth();
 
   const [filtroNombre, setFiltroNombre] = useState("");
@@ -34,12 +32,6 @@ export default function OpcionesRespuestaPage() {
   const [errores, setErrores] = useState<string[]>([]);
   const [guardando, setGuardando] = useState(false);
   const [mensajeExito, setMensajeExito] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (hydrated && (!session || session.rol !== "CONSULTOR")) {
-      router.replace("/");
-    }
-  }, [hydrated, session, router]);
 
   const cargarGrupos = async (nombreFiltro?: string) => {
     setCargandoLista(true);
@@ -170,48 +162,30 @@ export default function OpcionesRespuestaPage() {
     }
   };
 
-  if (!hydrated || !session || session.rol !== "CONSULTOR") {
-    return (
-      <div className="flex min-h-screen items-center justify-center text-sm text-slate-600">
-        Verificando sesión...
-      </div>
-    );
-  }
-
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-          <div>
-            <h1 className="text-lg font-bold text-slate-900">
-              CU 24 y CU 29 — Opciones de Respuesta
-            </h1>
-            <p className="text-xs text-slate-500">
-              Gestión y alta de plantillas reutilizables de opciones de respuesta
-            </p>
+    <ConsultorShell
+      title="Opciones de respuesta"
+      description="Creación y consulta de plantillas reutilizables de opciones para preguntas"
+      maxWidth="6xl"
+    >
+      <div className="grid gap-6 lg:grid-cols-12">
+        <section className="panel p-6 lg:col-span-5">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="font-display text-base font-semibold text-ink">
+                Nuevo grupo de opciones
+              </h2>
+              <p className="mt-1 text-xs text-muted">
+                Definí nombre, descripción e ítems con orden consecutivo desde 1.
+              </p>
+            </div>
+            <span className="badge-neutral shrink-0 font-mono">CU 29</span>
           </div>
-          <Link
-            href="/dashboard"
-            className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
-          >
-            Volver al panel
-          </Link>
-        </div>
-      </header>
-
-      <main className="mx-auto grid max-w-6xl gap-6 px-6 py-8 lg:grid-cols-5">
-        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-2">
-          <h2 className="text-base font-semibold text-slate-800">
-            Nuevo Grupo de Opciones (CU 29)
-          </h2>
-          <p className="mt-1 text-xs text-slate-500">
-            Defina el nombre, descripción e ítems con orden consecutivo desde 1.
-          </p>
 
           {errores.length > 0 && (
-            <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
-              <p className="font-semibold">Revise los siguientes errores:</p>
-              <ul className="mt-1 list-disc pl-4">
+            <div className="alert-error mt-4 text-xs">
+              <p className="font-semibold">Revisá los siguientes errores:</p>
+              <ul className="mt-1.5 list-disc space-y-0.5 pl-4">
                 {errores.map((e, i) => (
                   <li key={i}>{e}</li>
                 ))}
@@ -220,54 +194,56 @@ export default function OpcionesRespuestaPage() {
           )}
 
           {mensajeExito && (
-            <div className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs font-medium text-emerald-800">
+            <div className="alert-success mt-4 text-xs font-medium">
               {mensajeExito}
             </div>
           )}
 
-          <form onSubmit={handleCrear} className="mt-4 space-y-4">
+          <form onSubmit={handleCrear} className="mt-5 space-y-4">
             <div>
-              <label className="block text-xs font-medium text-slate-700">
+              <label htmlFor="grupo-nombre" className="label-field">
                 Nombre *
               </label>
               <input
+                id="grupo-nombre"
                 type="text"
                 maxLength={150}
                 value={nombre}
                 onChange={(e) => setNombre(e.target.value)}
                 placeholder="Ej. ESCALA LIKERT 5"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                className="input-field"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700">
+              <label htmlFor="grupo-descripcion" className="label-field">
                 Descripción *
               </label>
               <textarea
+                id="grupo-descripcion"
                 rows={2}
                 value={descripcion}
                 onChange={(e) => setDescripcion(e.target.value)}
                 placeholder="Descripción de la plantilla de opciones"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                className="input-field resize-y"
               />
             </div>
 
             <div>
-              <div className="flex items-center justify-between">
-                <label className="block text-xs font-medium text-slate-700">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <label className="text-sm font-medium text-ink">
                   Ítems ordenados *
                 </label>
                 <button
                   type="button"
                   onClick={agregarItem}
-                  className="text-xs font-semibold text-indigo-600 hover:text-indigo-800"
+                  className="btn-secondary px-2.5 py-1 text-xs"
                 >
                   + Agregar ítem
                 </button>
               </div>
 
-              <div className="mt-2 space-y-2">
+              <div className="space-y-2">
                 {items.map((it, idx) => (
                   <div key={idx} className="flex items-center gap-2">
                     <input
@@ -275,8 +251,9 @@ export default function OpcionesRespuestaPage() {
                       min={1}
                       value={it.orden}
                       onChange={(e) => actualizarItem(idx, "orden", e.target.value)}
-                      className="w-16 rounded-lg border border-slate-300 px-2 py-1.5 text-center text-sm"
+                      className="input-field w-16 px-2 py-1.5 text-center font-mono tabular-nums"
                       title="Orden de visualización"
+                      aria-label={`Orden del ítem ${idx + 1}`}
                     />
                     <input
                       type="text"
@@ -286,13 +263,15 @@ export default function OpcionesRespuestaPage() {
                         actualizarItem(idx, "descripcion", e.target.value)
                       }
                       placeholder={`Descripción opción ${idx + 1}`}
-                      className="flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+                      className="input-field flex-1 py-1.5"
+                      aria-label={`Descripción del ítem ${idx + 1}`}
                     />
                     <button
                       type="button"
                       onClick={() => quitarItem(idx)}
                       disabled={items.length <= 1}
-                      className="rounded-lg border border-slate-200 px-2 py-1.5 text-xs text-slate-500 hover:bg-slate-100 disabled:opacity-40"
+                      aria-label={`Quitar ítem ${idx + 1}`}
+                      className="btn-danger-outline px-2.5 py-1.5 text-xs"
                     >
                       ✕
                     </button>
@@ -301,18 +280,18 @@ export default function OpcionesRespuestaPage() {
               </div>
             </div>
 
-            <div className="flex gap-2 pt-2">
+            <div className="flex gap-2.5 border-t border-border pt-4">
               <button
                 type="submit"
                 disabled={guardando}
-                className="flex-1 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                className="btn-primary flex-1"
               >
-                {guardando ? "Guardando..." : "Crear Grupo"}
+                {guardando ? "Guardando..." : "Crear grupo"}
               </button>
               <button
                 type="button"
                 onClick={limpiarFormulario}
-                className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+                className="btn-secondary"
               >
                 Limpiar
               </button>
@@ -320,76 +299,80 @@ export default function OpcionesRespuestaPage() {
           </form>
         </section>
 
-        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        <section className="panel overflow-hidden lg:col-span-7">
+          <div className="flex flex-col gap-3 border-b border-border px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h2 className="text-base font-semibold text-slate-800">
-                Catálogo de Opciones (CU 24)
-              </h2>
-              <p className="text-xs text-slate-500">
+              <div className="flex items-center gap-2">
+                <h2 className="font-display text-base font-semibold text-ink">
+                  Catálogo de opciones
+                </h2>
+                <span className="badge-neutral font-mono">CU 24</span>
+              </div>
+              <p className="mt-1 text-xs text-muted">
                 Búsqueda por nombre con criterio &ldquo;contiene&rdquo;.
               </p>
             </div>
+
             <form onSubmit={handleBuscar} className="flex gap-2">
               <input
                 type="text"
                 value={filtroNombre}
                 onChange={(e) => setFiltroNombre(e.target.value)}
                 placeholder="Buscar por nombre..."
-                className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-indigo-500 focus:outline-none"
+                aria-label="Buscar grupo por nombre"
+                className="input-field py-1.5 sm:w-52"
               />
-              <button
-                type="submit"
-                className="rounded-lg bg-slate-800 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-900"
-              >
+              <button type="submit" className="btn-secondary shrink-0 py-1.5">
                 Buscar
               </button>
             </form>
           </div>
 
-          <div className="mt-4 space-y-3">
-            {cargandoLista ? (
-              <p className="py-8 text-center text-sm text-slate-500">
-                Cargando grupos de opciones...
-              </p>
-            ) : grupos.length === 0 ? (
-              <p className="py-8 text-center text-sm text-slate-500">
-                No se encontraron grupos de opciones para el criterio ingresado.
-              </p>
-            ) : (
-              grupos.map((g) => (
+          {cargandoLista ? (
+            <p className="px-6 py-12 text-center text-sm text-muted">
+              Cargando grupos de opciones...
+            </p>
+          ) : grupos.length === 0 ? (
+            <p className="px-6 py-12 text-center text-sm text-muted">
+              No se encontraron grupos de opciones para el criterio ingresado.
+            </p>
+          ) : (
+            <div className="divide-y divide-border">
+              {grupos.map((g) => (
                 <div
                   key={g.id}
-                  className="rounded-lg border border-slate-200 p-4 hover:border-indigo-200"
+                  className="px-6 py-4 transition-colors hover:bg-elevated/85"
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h3 className="text-sm font-semibold text-slate-900">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h3 className="text-sm font-semibold text-ink">
                         {g.nombre}
                       </h3>
-                      <p className="text-xs text-slate-600">{g.descripcion}</p>
+                      <p className="mt-0.5 text-xs text-muted">{g.descripcion}</p>
                     </div>
-                    <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
-                      {g.items.length} ítems
+                    <span className="badge-neutral shrink-0 font-mono tabular-nums">
+                      {g.items.length} {g.items.length === 1 ? "ítem" : "ítems"}
                     </span>
                   </div>
                   <div className="mt-3 flex flex-wrap gap-2">
                     {g.items.map((it) => (
                       <span
                         key={it.id}
-                        className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-700"
+                        className="inline-flex items-center gap-1.5 rounded-md border border-border-strong bg-elevated px-2.5 py-1 text-xs text-ink"
                       >
-                        <strong className="text-indigo-700">{it.orden}.</strong>{" "}
-                        {it.descripcion}
+                        <span className="font-mono text-[11px] font-semibold tabular-nums text-accent">
+                          {it.orden}.
+                        </span>
+                        <span>{it.descripcion}</span>
                       </span>
                     ))}
                   </div>
                 </div>
-              ))
-            )}
-          </div>
+              ))}
+            </div>
+          )}
         </section>
-      </main>
-    </div>
+      </div>
+    </ConsultorShell>
   );
 }
