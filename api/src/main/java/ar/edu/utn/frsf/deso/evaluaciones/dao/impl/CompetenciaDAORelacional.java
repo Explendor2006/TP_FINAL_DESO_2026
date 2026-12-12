@@ -70,14 +70,18 @@ public class CompetenciaDAORelacional implements ICompetenciaDAO {
 
     @Override
     public List<Competencia> buscarPorNombre(String nombre) {
-        String sql = """
+        String filtro = (nombre == null || nombre.isBlank()) ? null : nombre.trim();
+        StringBuilder sql = new StringBuilder("""
                 SELECT id_competencia, codigo, nombre, descripcion, tipo, activo
                 FROM competencia
                 WHERE activo = TRUE
-                  AND (? IS NULL OR UPPER(nombre) LIKE UPPER(CONCAT('%', ?, '%')))
-                ORDER BY nombre
-                """;
-        return jdbcTemplate.query(sql, COMPETENCIA_ROW_MAPPER, nombre, nombre);
+                """);
+        if (filtro != null) {
+            sql.append(" AND UPPER(nombre) LIKE UPPER(CONCAT('%', ?, '%')) ORDER BY nombre");
+            return jdbcTemplate.query(sql.toString(), COMPETENCIA_ROW_MAPPER, filtro);
+        }
+        sql.append(" ORDER BY nombre");
+        return jdbcTemplate.query(sql.toString(), COMPETENCIA_ROW_MAPPER);
     }
 
     @Override

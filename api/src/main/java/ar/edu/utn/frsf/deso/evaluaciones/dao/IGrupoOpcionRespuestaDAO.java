@@ -17,4 +17,6 @@ public interface IGrupoOpcionRespuestaDAO {
     List<GrupoOpcionRespuesta> buscarPorNombre(String nombre);
 
     Optional<GrupoOpcionRespuesta> buscarPorId(Long id);
+
+    boolean existePorNombre(String nombre);
 }

@@ -15,6 +15,8 @@ public interface ICandidatoDAO {
 
     boolean actualizar(Candidato candidato);
 
+    Optional<Candidato> buscarPorId(Long id);
+
     Optional<Candidato> buscarPorDocumento(TipoDocumento tipoDocumento, String nroDocumento);
 
     Optional<Candidato> buscarPorNroCandidato(String nroCandidato);

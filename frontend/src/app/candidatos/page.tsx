@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { ConsultorShell } from "@/components/ConsultorShell";
 import { ApiError } from "@/lib/api";
 import {
   importarCandidatosCSV,
@@ -12,27 +13,31 @@ import {
 } from "@/lib/candidatosApi";
 import { useAuth } from "@/context/AuthContext";
 
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  const kb = bytes / 1024;
+  return kb < 1024 ? `${kb.toFixed(1)} KB` : `${(kb / 1024).toFixed(2)} MB`;
+}
+
 export default function CandidatosPage() {
   const router = useRouter();
   const { session, hydrated } = useAuth();
 
   const [archivo, setArchivo] = useState<File | null>(null);
   const [candidatos, setCandidatos] = useState<CandidatoDTO[]>([]);
+  const [cargandoLista, setCargandoLista] = useState(true);
   const [resultado, setResultado] = useState<ImportacionCandidatosDTO | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [importando, setImportando] = useState(false);
 
-  useEffect(() => {
-    if (hydrated && (!session || session.rol !== "CONSULTOR")) {
-      router.replace("/");
-    }
-  }, [hydrated, session, router]);
-
   const cargarCandidatos = async () => {
+    setCargandoLista(true);
     try {
       setCandidatos(await listarCandidatos());
     } catch {
       // Se mantiene lista actual si falla la carga inicial
+    } finally {
+      setCargandoLista(false);
     }
   };
 
@@ -67,85 +72,96 @@ export default function CandidatosPage() {
     }
   };
 
-  if (!hydrated || !session || session.rol !== "CONSULTOR") {
-    return (
-      <div className="flex min-h-screen items-center justify-center text-sm text-slate-600">
-        Verificando sesión...
-      </div>
-    );
-  }
-
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-          <div>
-            <span className="text-xs font-semibold uppercase tracking-wider text-indigo-600">
-              CU 06 — Candidatos
-            </span>
-            <h1 className="text-lg font-bold text-slate-900">Importar Candidatos (CSV)</h1>
+    <ConsultorShell
+      title="Importar Candidatos"
+      description="Carga masiva de nómina y CV desde archivo CSV delimitado por punto y coma (;)."
+      maxWidth="6xl"
+      actions={
+        <Link href="/dashboard" className="btn-secondary">
+          Volver al panel
+        </Link>
+      }
+    >
+      <div className="space-y-6">
+        <section className="panel p-5 sm:p-6" aria-labelledby="sec-importar-csv">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 id="sec-importar-csv" className="font-display text-base font-semibold text-ink">
+                Seleccionar archivo CSV de Candidatos y CV
+              </h2>
+              <p className="mt-1 text-sm text-muted">
+                Formato requerido: primera fila con encabezados y{" "}
+                <span className="font-mono tabular-nums text-ink">11</span> columnas separadas por
+                punto y coma (
+                <code className="rounded border border-border bg-elevated px-1.5 py-0.5 font-mono text-xs text-ink">
+                  ;
+                </code>
+                ). Clave única:{" "}
+                <code className="rounded border border-border bg-elevated px-1.5 py-0.5 font-mono text-xs text-ink">
+                  Nro candidato
+                </code>
+                .
+              </p>
+            </div>
+            <span className="badge-accent font-mono tabular-nums">CU 06</span>
           </div>
-          <Link
-            href="/dashboard"
-            className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
-          >
-            Cancelar / Volver
-          </Link>
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-6xl space-y-6 px-6 py-8">
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 className="text-base font-semibold text-slate-900">
-            Seleccionar archivo CSV de Candidatos y CV
-          </h2>
-          <p className="mt-1 text-xs text-slate-600">
-            Formato requerido: primera fila con encabezados y 11 columnas separadas por punto y
-            coma (<code>;</code>). Clave única: <code>Nro candidato</code>.
-          </p>
 
           {error && (
-            <div
-              role="alert"
-              className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3.5 text-sm text-red-800"
-            >
+            <div role="alert" className="alert-error mt-4">
               {error}
             </div>
           )}
 
           {importando && (
-            <div className="mt-4 rounded-lg border border-indigo-200 bg-indigo-50 p-4">
-              <p className="text-sm font-medium text-indigo-900">
-                Procesando importación de candidatos...
-              </p>
-              <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-indigo-200">
-                <div className="h-full w-2/3 animate-pulse rounded-full bg-indigo-600" />
+            <div className="alert-info mt-4" role="status" aria-live="polite">
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-medium">Procesando importación de candidatos...</p>
+                <span className="font-mono text-xs font-medium text-accent">CSV</span>
+              </div>
+              <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-accent-border">
+                <div className="h-full w-2/3 animate-pulse rounded-full bg-accent" />
               </div>
             </div>
           )}
 
           {resultado && (
-            <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
-              <p className="font-semibold">Importación de candidatos realizada con éxito</p>
+            <div className="alert-success mt-4" role="status">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-medium text-ink">
+                  Importación de candidatos realizada con éxito
+                </p>
+                <span className="badge-success font-mono tabular-nums">
+                  Total procesado: {resultado.creados + resultado.actualizados + resultado.eliminados}
+                </span>
+              </div>
+
               <div className="mt-3 grid gap-3 sm:grid-cols-3">
-                <div className="rounded-lg bg-white p-3 shadow-sm">
-                  <p className="text-xs text-slate-500">Candidatos creados</p>
-                  <p className="text-xl font-bold text-emerald-700">{resultado.creados}</p>
+                <div className="rounded-md border border-success-border/80 bg-surface p-3.5">
+                  <p className="text-xs text-muted">Candidatos creados</p>
+                  <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-success">
+                    {resultado.creados}
+                  </p>
                 </div>
-                <div className="rounded-lg bg-white p-3 shadow-sm">
-                  <p className="text-xs text-slate-500">Candidatos actualizados</p>
-                  <p className="text-xl font-bold text-indigo-700">{resultado.actualizados}</p>
+                <div className="rounded-md border border-success-border/80 bg-surface p-3.5">
+                  <p className="text-xs text-muted">Candidatos actualizados</p>
+                  <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-accent">
+                    {resultado.actualizados}
+                  </p>
                 </div>
-                <div className="rounded-lg bg-white p-3 shadow-sm">
-                  <p className="text-xs text-slate-500">Candidatos eliminados</p>
-                  <p className="text-xl font-bold text-amber-700">{resultado.eliminados}</p>
+                <div className="rounded-md border border-success-border/80 bg-surface p-3.5">
+                  <p className="text-xs text-muted">Candidatos eliminados</p>
+                  <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-warning">
+                    {resultado.eliminados}
+                  </p>
                 </div>
               </div>
+
               <div className="mt-4 flex justify-end">
                 <button
                   type="button"
                   onClick={() => router.push("/dashboard")}
-                  className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+                  className="btn-primary"
                 >
                   Aceptar
                 </button>
@@ -153,57 +169,97 @@ export default function CandidatosPage() {
             </div>
           )}
 
-          <form onSubmit={handleImportar} className="mt-5 flex flex-wrap items-center gap-4">
-            <input
-              type="file"
-              accept=".csv,text/csv"
-              onChange={(e) => setArchivo(e.target.files?.[0] ?? null)}
-              className="block flex-1 rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-700"
-            />
-            <button
-              type="submit"
-              disabled={importando}
-              className="rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
-            >
-              {importando ? "Importando..." : "Importar"}
-            </button>
+          <form onSubmit={handleImportar} className="mt-5">
+            <label htmlFor="archivo-csv" className="label-field">
+              Archivo CSV
+            </label>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <input
+                id="archivo-csv"
+                type="file"
+                accept=".csv,text/csv"
+                onChange={(e) => {
+                  setArchivo(e.target.files?.[0] ?? null);
+                  if (error) setError(null);
+                }}
+                className="input-field flex-1 py-1.5 file:mr-3 file:cursor-pointer file:rounded file:border file:border-border-strong file:bg-elevated file:px-3 file:py-1 file:text-xs file:font-medium file:text-ink file:transition-colors hover:file:border-accent-border hover:file:bg-accent-soft hover:file:text-accent"
+              />
+              <button
+                type="submit"
+                disabled={importando}
+                className="btn-primary shrink-0 sm:px-5"
+              >
+                {importando ? "Importando..." : "Importar"}
+              </button>
+            </div>
+            {archivo && (
+              <p className="mt-2 font-mono text-xs tabular-nums text-muted">
+                Archivo seleccionado: <span className="text-ink">{archivo.name}</span> (
+                {formatBytes(archivo.size)})
+              </p>
+            )}
           </form>
         </section>
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 className="text-base font-semibold text-slate-900">
-            Candidatos Activos ({candidatos.length})
-          </h2>
-          <div className="mt-4 overflow-x-auto">
-            <table className="w-full border-collapse text-left text-sm">
-              <thead>
-                <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
-                  <th className="py-2 pr-4">Nro</th>
-                  <th className="py-2 pr-4">Apellido y Nombre</th>
-                  <th className="py-2 pr-4">Documento</th>
-                  <th className="py-2 pr-4">Email</th>
-                  <th className="py-2">Escolaridad</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {candidatos.map((c) => (
-                  <tr key={c.id}>
-                    <td className="py-2 pr-4 font-mono text-xs">{c.nroCandidato}</td>
-                    <td className="py-2 pr-4 font-medium text-slate-900">
-                      {c.apellido}, {c.nombre}
-                    </td>
-                    <td className="py-2 pr-4 text-slate-700">
-                      {c.tipoDocumento} {c.nroDocumento}
-                    </td>
-                    <td className="py-2 pr-4 text-slate-600">{c.email}</td>
-                    <td className="py-2 text-slate-600">{c.escolaridad}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        <section aria-labelledby="sec-candidatos-activos">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <h2
+                id="sec-candidatos-activos"
+                className="font-display text-base font-semibold text-ink"
+              >
+                Candidatos activos
+              </h2>
+              <span className="badge-neutral font-mono tabular-nums">{candidatos.length}</span>
+            </div>
+            <span className="font-mono text-xs text-muted">Nómina vigente</span>
+          </div>
+
+          <div className="table-shell">
+            {cargandoLista && candidatos.length === 0 ? (
+              <div className="p-6 text-sm text-muted">Cargando nómina de candidatos...</div>
+            ) : candidatos.length === 0 ? (
+              <div className="p-6 text-sm text-muted">
+                No hay candidatos activos registrados. Seleccioná un archivo CSV para importar la
+                nómina.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">Nro</th>
+                      <th scope="col">Apellido y Nombre</th>
+                      <th scope="col">Documento</th>
+                      <th scope="col">Email</th>
+                      <th scope="col">Escolaridad</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {candidatos.map((c) => (
+                      <tr key={c.id}>
+                        <td className="whitespace-nowrap font-mono text-xs font-medium tabular-nums text-accent">
+                          {c.nroCandidato}
+                        </td>
+                        <td className="font-medium text-ink">
+                          {c.apellido}, {c.nombre}
+                        </td>
+                        <td className="whitespace-nowrap font-mono text-xs tabular-nums text-ink">
+                          {c.tipoDocumento} {c.nroDocumento}
+                        </td>
+                        <td className="text-muted">{c.email}</td>
+                        <td>
+                          <span className="badge-neutral">{c.escolaridad}</span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </section>
-      </main>
-    </div>
+      </div>
+    </ConsultorShell>
   );
 }

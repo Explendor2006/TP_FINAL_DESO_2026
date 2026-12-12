@@ -18,5 +18,7 @@ public interface IPreguntaDAO {
 
     List<Pregunta> buscarPorFiltros(String competencia, String factor, String nombre);
 
+    Optional<Pregunta> buscarPorId(Long idPregunta);
+
     Optional<Pregunta> buscarPorNombreYFactor(Long idFactor, String nombre);
 }

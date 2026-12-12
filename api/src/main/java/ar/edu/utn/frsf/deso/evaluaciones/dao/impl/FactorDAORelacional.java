@@ -71,17 +71,25 @@ public class FactorDAORelacional implements IFactorDAO {
 
     @Override
     public List<Factor> buscarPorFiltros(String nombreCompetencia, String nombreFactor) {
-        String sql = """
+        String compFiltro = (nombreCompetencia == null || nombreCompetencia.isBlank()) ? null : nombreCompetencia.trim();
+        String factorFiltro = (nombreFactor == null || nombreFactor.isBlank()) ? null : nombreFactor.trim();
+        StringBuilder sql = new StringBuilder("""
                 SELECT f.id_factor, f.id_competencia, f.codigo, f.nombre, f.descripcion, f.orden, f.activo
                 FROM factor f
                 INNER JOIN competencia c ON c.id_competencia = f.id_competencia
                 WHERE f.activo = TRUE
-                  AND (? IS NULL OR UPPER(c.nombre) LIKE UPPER(CONCAT('%', ?, '%')))
-                  AND (? IS NULL OR UPPER(f.nombre) LIKE UPPER(CONCAT('%', ?, '%')))
-                ORDER BY f.nombre
-                """;
-        return jdbcTemplate.query(sql, FACTOR_ROW_MAPPER,
-                nombreCompetencia, nombreCompetencia, nombreFactor, nombreFactor);
+                """);
+        java.util.List<Object> params = new java.util.ArrayList<>();
+        if (compFiltro != null) {
+            sql.append(" AND UPPER(c.nombre) LIKE UPPER(CONCAT('%', ?, '%'))");
+            params.add(compFiltro);
+        }
+        if (factorFiltro != null) {
+            sql.append(" AND UPPER(f.nombre) LIKE UPPER(CONCAT('%', ?, '%'))");
+            params.add(factorFiltro);
+        }
+        sql.append(" ORDER BY f.nombre");
+        return jdbcTemplate.query(sql.toString(), FACTOR_ROW_MAPPER, params.toArray());
     }
 
     @Override
