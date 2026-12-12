@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { ConsultorShell } from "@/components/ConsultorShell";
 import { ApiError } from "@/lib/api";
 import {
   crearPuesto,
@@ -40,12 +41,6 @@ export default function PuestosPage() {
   const [loading, setLoading] = useState(false);
   const [cargandoCatalogos, setCargandoCatalogos] = useState(true);
   const [puestoCreado, setPuestoCreado] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (hydrated && (!session || session.rol !== "CONSULTOR")) {
-      router.replace("/");
-    }
-  }, [hydrated, session, router]);
 
   const cargarDatos = async () => {
     setCargandoCatalogos(true);
@@ -161,47 +156,40 @@ export default function PuestosPage() {
     }
   };
 
-  if (!hydrated || !session || session.rol !== "CONSULTOR") {
-    return (
-      <div className="flex min-h-screen items-center justify-center text-sm text-slate-600">
-        Verificando sesión...
-      </div>
-    );
-  }
-
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-          <div>
-            <span className="text-xs font-semibold uppercase tracking-wider text-indigo-600">
-              CU 09 — Gestión de Puestos
-            </span>
-            <h1 className="text-lg font-bold text-slate-900">Dar de Alta Puesto o Función</h1>
+    <ConsultorShell
+      title="Gestionar Puestos"
+      description="Alta de puestos o funciones, empresa asociada y ponderaciones mínimas por competencia."
+      maxWidth="6xl"
+      actions={
+        <Link href="/dashboard" className="btn-secondary">
+          Volver al panel
+        </Link>
+      }
+    >
+      <div className="grid gap-6 lg:grid-cols-12">
+        <section
+          className="panel p-5 sm:p-6 lg:col-span-7"
+          aria-labelledby="sec-nuevo-puesto"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 id="sec-nuevo-puesto" className="font-display text-base font-semibold text-ink">
+                Dar de alta puesto o función
+              </h2>
+              <p className="mt-1 text-sm text-muted">
+                Todos los campos literales se registran en mayúsculas. Ponderaciones permitidas:{" "}
+                <span className="font-mono tabular-nums text-ink">0</span> a{" "}
+                <span className="font-mono tabular-nums text-ink">10</span>.
+              </p>
+            </div>
+            <span className="badge-accent font-mono tabular-nums">CU 09</span>
           </div>
-          <Link
-            href="/dashboard"
-            className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
-          >
-            Volver al Menú
-          </Link>
-        </div>
-      </header>
-
-      <main className="mx-auto grid max-w-6xl gap-8 px-6 py-8 lg:grid-cols-5">
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-3">
-          <h2 className="text-base font-semibold text-slate-900">Datos del nuevo puesto</h2>
-          <p className="mt-1 text-xs text-slate-500">
-            Todos los campos literales se registran en mayúsculas. Ponderaciones permitidas: 0 a 10.
-          </p>
 
           {errores.length > 0 && (
-            <div
-              role="alert"
-              className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3.5 text-sm text-red-800"
-            >
-              <p className="font-semibold">Revise los siguientes errores:</p>
-              <ul className="mt-1 list-disc space-y-0.5 pl-5">
+            <div role="alert" className="alert-error mt-4">
+              <p className="font-medium text-ink">Revise los siguientes errores:</p>
+              <ul className="mt-1.5 list-disc space-y-0.5 pl-5">
                 {errores.map((err, i) => (
                   <li key={i}>{err}</li>
                 ))}
@@ -210,25 +198,26 @@ export default function PuestosPage() {
           )}
 
           {puestoCreado && (
-            <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
-              <p className="font-semibold">
-                El puesto {puestoCreado} se ha creado correctamente. ¿Desea cargar otro?
+            <div className="alert-success mt-4" role="status">
+              <p className="font-medium text-ink">
+                El puesto <span className="font-mono">{puestoCreado}</span> se ha creado
+                correctamente. ¿Desea cargar otro?
               </p>
-              <div className="mt-3 flex gap-3">
+              <div className="mt-3 flex flex-wrap gap-2.5">
                 <button
                   type="button"
                   onClick={() => {
                     setPuestoCreado(null);
                     limpiarFormulario();
                   }}
-                  className="rounded-lg bg-emerald-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                  className="btn-primary px-4 py-1.5 text-xs"
                 >
                   SI
                 </button>
                 <button
                   type="button"
                   onClick={() => router.push("/dashboard")}
-                  className="rounded-lg border border-emerald-300 bg-white px-4 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+                  className="btn-secondary px-4 py-1.5 text-xs"
                 >
                   NO
                 </button>
@@ -239,7 +228,7 @@ export default function PuestosPage() {
           <form onSubmit={handleSubmit} className="mt-5 space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label htmlFor="codigo" className="block text-sm font-medium text-slate-700">
+                <label htmlFor="codigo" className="label-field">
                   Código
                 </label>
                 <input
@@ -249,12 +238,12 @@ export default function PuestosPage() {
                   value={codigo}
                   onChange={(e) => setCodigo(e.target.value.toUpperCase())}
                   placeholder="EJ: PUE-QA-SR"
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm uppercase focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                  className="input-field font-mono uppercase tabular-nums"
                 />
               </div>
 
               <div>
-                <label htmlFor="empresa" className="block text-sm font-medium text-slate-700">
+                <label htmlFor="empresa" className="label-field">
                   Empresa
                 </label>
                 <select
@@ -262,7 +251,7 @@ export default function PuestosPage() {
                   value={idEmpresa}
                   onChange={(e) => setIdEmpresa(e.target.value)}
                   disabled={cargandoCatalogos}
-                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                  className="input-field"
                 >
                   <option value="">Seleccione una empresa...</option>
                   {empresas.map((emp) => (
@@ -275,7 +264,7 @@ export default function PuestosPage() {
             </div>
 
             <div>
-              <label htmlFor="nombre" className="block text-sm font-medium text-slate-700">
+              <label htmlFor="nombre" className="label-field">
                 Nombre del Puesto
               </label>
               <input
@@ -285,12 +274,12 @@ export default function PuestosPage() {
                 value={nombre}
                 onChange={(e) => setNombre(e.target.value.toUpperCase())}
                 placeholder="EJ: ANALISTA QA AUTOMATION"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm uppercase focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                className="input-field uppercase"
               />
             </div>
 
             <div>
-              <label htmlFor="descripcion" className="block text-sm font-medium text-slate-700">
+              <label htmlFor="descripcion" className="label-field">
                 Descripción
               </label>
               <textarea
@@ -299,32 +288,35 @@ export default function PuestosPage() {
                 value={descripcion}
                 onChange={(e) => setDescripcion(e.target.value.toUpperCase())}
                 placeholder="RESPONSABILIDADES Y REQUISITOS GENERALES DEL PUESTO"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm uppercase focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                className="input-field uppercase"
               />
             </div>
 
-            <div>
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-slate-700">
+            <div className="pt-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm font-medium text-ink">
                   Características del Puesto (Competencias y Ponderación)
                 </span>
                 <button
                   type="button"
                   onClick={agregarFila}
-                  className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+                  className="btn-secondary px-3 py-1.5 text-xs"
                 >
                   + Agregar competencia
                 </button>
               </div>
 
-              <div className="mt-2 space-y-2">
+              <div className="mt-2.5 space-y-2 rounded-md border border-border bg-elevated p-3">
                 {filas.map((fila, idx) => (
                   <div key={idx} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+                    <span className="hidden w-5 shrink-0 text-right font-mono text-xs tabular-nums text-muted sm:inline-block">
+                      {idx + 1}.
+                    </span>
                     <select
                       aria-label={`Competencia fila ${idx + 1}`}
                       value={fila.idCompetencia}
                       onChange={(e) => actualizarFila(idx, "idCompetencia", e.target.value)}
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm sm:flex-1"
+                      className="input-field w-full sm:flex-1"
                     >
                       <option value="">Seleccione competencia...</option>
                       {competenciasDisponibles.map((comp) => (
@@ -343,14 +335,14 @@ export default function PuestosPage() {
                       value={fila.puntajeMinimo}
                       onChange={(e) => actualizarFila(idx, "puntajeMinimo", e.target.value)}
                       placeholder="0 a 10"
-                      className="w-28 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                      className="input-field w-28 font-mono tabular-nums"
                     />
 
                     <button
                       type="button"
                       onClick={() => quitarFila(idx)}
                       disabled={filas.length === 1}
-                      className="rounded-lg border border-slate-300 px-2.5 py-2 text-xs text-slate-600 hover:bg-slate-100 disabled:opacity-40"
+                      className="btn-danger-outline shrink-0 px-2.5 py-2 text-xs"
                     >
                       Quitar
                     </button>
@@ -359,56 +351,79 @@ export default function PuestosPage() {
               </div>
             </div>
 
-            <div className="flex justify-end gap-3 pt-2">
+            <div className="flex justify-end gap-3 border-t border-border pt-4">
               <button
                 type="button"
                 onClick={() => router.push("/dashboard")}
-                className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                className="btn-secondary"
               >
                 Cancelar
               </button>
-              <button
-                type="submit"
-                disabled={loading}
-                className="rounded-lg bg-indigo-600 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
-              >
-                {loading ? "Guardando..." : "Aceptar"}
+              <button type="submit" disabled={loading} className="btn-primary px-5">
+                {loading ? "Guardando..." : "Guardar puesto"}
               </button>
             </div>
           </form>
         </section>
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-2">
-          <h2 className="text-base font-semibold text-slate-900">
-            Puestos Activos ({puestos.length})
-          </h2>
-          <div className="mt-4 space-y-3">
-            {puestos.length === 0 ? (
-              <p className="text-sm text-slate-500">No hay puestos registrados aún.</p>
+        <section className="lg:col-span-5" aria-labelledby="sec-puestos-activos">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <h2
+                id="sec-puestos-activos"
+                className="font-display text-base font-semibold text-ink"
+              >
+                Puestos activos
+              </h2>
+              <span className="badge-neutral font-mono tabular-nums">{puestos.length}</span>
+            </div>
+            <span className="font-mono text-xs text-muted">Catálogo</span>
+          </div>
+
+          <div className="panel divide-y divide-border">
+            {cargandoCatalogos && puestos.length === 0 ? (
+              <div className="p-5 text-sm text-muted">Cargando catálogo de puestos...</div>
+            ) : puestos.length === 0 ? (
+              <div className="p-5 text-sm text-muted">
+                No hay puestos registrados aún. Completá el formulario para dar de alta el primero.
+              </div>
             ) : (
               puestos.map((p) => (
-                <div key={p.id} className="rounded-xl border border-slate-200 p-3.5 text-sm">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-slate-900">{p.nombre}</span>
-                    <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-mono text-slate-700">
+                <div
+                  key={p.id}
+                  className="p-4 transition-colors hover:bg-elevated/85 sm:px-5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <h3 className="font-display text-sm font-semibold text-ink">{p.nombre}</h3>
+                      <p className="mt-0.5 text-xs font-medium text-accent">{p.nombreEmpresa}</p>
+                    </div>
+                    <span className="badge-neutral shrink-0 font-mono tabular-nums">
                       {p.codigo}
                     </span>
                   </div>
-                  <p className="mt-0.5 text-xs text-indigo-700">{p.nombreEmpresa}</p>
-                  <ul className="mt-2 space-y-1 text-xs text-slate-600">
-                    {p.competencias.map((c) => (
-                      <li key={c.idCompetencia} className="flex justify-between">
-                        <span>{c.nombreCompetencia}</span>
-                        <span className="font-semibold">Mín: {c.puntajeMinimo}</span>
-                      </li>
-                    ))}
-                  </ul>
+
+                  {p.competencias.length > 0 && (
+                    <ul className="mt-3 divide-y divide-border rounded-md border border-border bg-elevated px-3 py-1">
+                      {p.competencias.map((c) => (
+                        <li
+                          key={c.idCompetencia}
+                          className="flex items-center justify-between gap-2 py-1.5 text-xs"
+                        >
+                          <span className="truncate text-muted">{c.nombreCompetencia}</span>
+                          <span className="shrink-0 font-mono tabular-nums text-ink">
+                            Mín: {c.puntajeMinimo}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
               ))
             )}
           </div>
         </section>
-      </main>
-    </div>
+      </div>
+    </ConsultorShell>
   );
 }

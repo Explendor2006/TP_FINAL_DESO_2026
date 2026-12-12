@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { ConsultorShell } from "@/components/ConsultorShell";
 import { ApiError } from "@/lib/api";
 import type { CandidatoDTO } from "@/lib/candidatosApi";
 import { listarPuestos, type PuestoDTO } from "@/lib/puestosApi";
@@ -20,8 +20,13 @@ import { useAuth } from "@/context/AuthContext";
 
 type PasoWizard = 1 | 2 | 3;
 
+const PASOS: { num: PasoWizard; label: string }[] = [
+  { num: 1, label: "Seleccionar candidatos" },
+  { num: 2, label: "Elegir puesto y validar" },
+  { num: 3, label: "Claves y exportación" },
+];
+
 export default function EvaluacionesPage() {
-  const router = useRouter();
   const { session, hydrated } = useAuth();
 
   const [paso, setPaso] = useState<PasoWizard>(1);
@@ -51,12 +56,6 @@ export default function EvaluacionesPage() {
   const [procesando, setProcesando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (hydrated && (!session || session.rol !== "CONSULTOR")) {
-      router.replace("/");
-    }
-  }, [hydrated, session, router]);
 
   useEffect(() => {
     if (hydrated && session?.rol === "CONSULTOR") {
@@ -274,72 +273,77 @@ export default function EvaluacionesPage() {
     void handleBuscarCandidatos(true);
   };
 
-  if (!hydrated || !session || session.rol !== "CONSULTOR") {
-    return (
-      <div className="flex min-h-screen items-center justify-center text-sm text-slate-600">
-        Verificando sesión...
-      </div>
-    );
-  }
-
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-          <div>
-            <span className="rounded bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700">
-              CU 25 — Evaluar Candidatos
-            </span>
-            <h1 className="mt-1 text-lg font-bold text-slate-900">
-              Evaluación de Candidatos y Generación de Claves
-            </h1>
-          </div>
-          <Link
-            href="/dashboard"
-            className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
-          >
+    <ConsultorShell
+      title="Evaluación de Candidatos y Generación de Claves"
+      description="Seleccione candidatos activos, valide las competencias del puesto y genere las claves de acceso."
+      maxWidth="6xl"
+      actions={
+        <div className="flex items-center gap-2.5">
+          <span className="badge-accent font-mono tabular-nums">CU 25</span>
+          <Link href="/dashboard" className="btn-secondary">
             Volver al panel
           </Link>
         </div>
-      </header>
-
-      <main className="mx-auto max-w-6xl px-6 py-8">
-        {/* Indicador de pasos */}
-        <ol className="mb-6 grid gap-3 sm:grid-cols-3">
-          {[
-            { num: 1, label: "1. Seleccionar Candidatos" },
-            { num: 2, label: "2. Elegir Puesto y Validar" },
-            { num: 3, label: "3. Claves y Exportación Excel" },
-          ].map((item) => {
-            const activo = paso === item.num;
+      }
+    >
+      <div className="space-y-6">
+        {/* Indicador de pasos del wizard */}
+        <ol className="grid gap-3 sm:grid-cols-3" aria-label="Pasos de la evaluación">
+          {PASOS.map((item) => {
+            const activo = paso === item.num && !(item.num === 3 && evaluacionCreada !== null);
             const completado = paso > item.num || (item.num === 3 && evaluacionCreada !== null);
             return (
               <li
                 key={item.num}
-                className={`rounded-xl border px-4 py-3 text-sm font-semibold ${
+                aria-current={activo ? "step" : undefined}
+                className={`flex items-center justify-between gap-3 rounded-lg border px-4 py-3 text-sm transition-colors ${
                   activo
-                    ? "border-indigo-600 bg-indigo-50 text-indigo-800"
+                    ? "border-accent bg-accent-soft text-ink ring-1 ring-accent"
                     : completado
-                    ? "border-emerald-300 bg-emerald-50 text-emerald-800"
-                    : "border-slate-200 bg-white text-slate-500"
+                    ? "border-success-border bg-success-soft text-ink"
+                    : "border-border bg-surface text-muted"
                 }`}
               >
-                {item.label}
+                <div className="flex items-center gap-3 min-w-0">
+                  <span
+                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded border font-mono text-xs font-medium tabular-nums ${
+                      activo
+                        ? "border-accent bg-accent text-white"
+                        : completado
+                        ? "border-success-border bg-surface text-success"
+                        : "border-border bg-elevated text-muted"
+                    }`}
+                  >
+                    {item.num}
+                  </span>
+                  <span className={`truncate ${activo ? "font-semibold" : "font-medium"}`}>
+                    {item.label}
+                  </span>
+                </div>
+                {completado && (
+                  <span className="badge-success shrink-0">Listo</span>
+                )}
               </li>
             );
           })}
         </ol>
 
         {error && (
-          <div className="mb-5 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
-            <p className="font-semibold">Atención</p>
+          <div className="alert-error" role="alert">
+            <p className="font-semibold text-danger">Atención</p>
             <p className="mt-1">{error}</p>
             {bloqueados.length > 0 && (
-              <ul className="mt-2 list-disc pl-5 text-xs">
+              <ul className="mt-2.5 space-y-1 border-t border-danger-border pt-2.5 text-xs">
                 {bloqueados.map((b) => (
-                  <li key={b.idCandidato}>
-                    {b.apellido}, {b.nombre} ({b.tipoDocumento} {b.nroDocumento}) — Estado actual:{" "}
-                    <strong>{b.estadoCuestionario}</strong>
+                  <li key={b.idCandidato} className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium text-ink">
+                      {b.apellido}, {b.nombre}
+                    </span>
+                    <span className="font-mono tabular-nums text-muted">
+                      ({b.tipoDocumento} {b.nroDocumento})
+                    </span>
+                    <span className="badge-danger font-mono">{b.estadoCuestionario}</span>
                   </li>
                 ))}
               </ul>
@@ -348,7 +352,7 @@ export default function EvaluacionesPage() {
         )}
 
         {info && (
-          <div className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
+          <div className="alert-success" role="status">
             {info}
           </div>
         )}
@@ -356,10 +360,21 @@ export default function EvaluacionesPage() {
         {/* PASO 1 */}
         {paso === 1 && (
           <div className="space-y-6">
-            <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-              <h2 className="text-base font-semibold text-slate-900">
-                Búsqueda de candidatos activos
-              </h2>
+            <section className="panel p-5 sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="font-display text-base font-semibold text-ink">
+                    Búsqueda de candidatos activos
+                  </h2>
+                  <p className="mt-0.5 text-xs text-muted">
+                    Filtre por apellido, nombre o número y marque los candidatos a incorporar.
+                  </p>
+                </div>
+                <span className="badge-neutral font-mono tabular-nums">
+                  {resultadosBusqueda.length} resultados
+                </span>
+              </div>
+
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -368,94 +383,107 @@ export default function EvaluacionesPage() {
                 className="mt-4 grid gap-4 sm:grid-cols-4"
               >
                 <div>
-                  <label className="block text-xs font-medium text-slate-700">Apellido</label>
+                  <label htmlFor="filtro-apellido" className="label-field">
+                    Apellido
+                  </label>
                   <input
+                    id="filtro-apellido"
                     type="text"
                     value={filtroApellido}
                     onChange={(e) => setFiltroApellido(e.target.value)}
                     placeholder="Ej. PEREZ"
-                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                    className="input-field"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700">Nombre</label>
+                  <label htmlFor="filtro-nombre" className="label-field">
+                    Nombre
+                  </label>
                   <input
+                    id="filtro-nombre"
                     type="text"
                     value={filtroNombre}
                     onChange={(e) => setFiltroNombre(e.target.value)}
                     placeholder="Ej. LUCAS"
-                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                    className="input-field"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700">Nro. Candidato</label>
+                  <label htmlFor="filtro-nro" className="label-field">
+                    Nro. candidato
+                  </label>
                   <input
+                    id="filtro-nro"
                     type="text"
                     value={filtroNro}
                     onChange={(e) => setFiltroNro(e.target.value)}
                     placeholder="Ej. 1003"
-                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                    className="input-field font-mono tabular-nums"
                   />
                 </div>
-                <div className="flex items-end gap-2">
+                <div className="flex items-end">
                   <button
                     type="submit"
                     disabled={buscando}
-                    className="w-full rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                    className="btn-primary w-full"
                   >
                     {buscando ? "Buscando..." : "Buscar"}
                   </button>
                 </div>
               </form>
 
-              <div className="mt-5 overflow-x-auto">
-                <table className="w-full border-collapse text-left text-sm">
+              <div className="table-shell mt-5 overflow-x-auto">
+                <table>
                   <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-600">
-                      <th className="px-3 py-2">Sel.</th>
-                      <th className="px-3 py-2">Nro.</th>
-                      <th className="px-3 py-2">Apellido y Nombre</th>
-                      <th className="px-3 py-2">Documento</th>
-                      <th className="px-3 py-2">Email</th>
+                    <tr>
+                      <th className="w-12">Sel.</th>
+                      <th>Nro.</th>
+                      <th>Apellido y Nombre</th>
+                      <th>Documento</th>
+                      <th>Email</th>
                     </tr>
                   </thead>
                   <tbody>
                     {resultadosBusqueda.length === 0 ? (
                       <tr>
-                        <td colSpan={5} className="px-3 py-6 text-center text-slate-500">
+                        <td colSpan={5} className="py-8 text-center text-muted">
                           No hay candidatos para mostrar.
                         </td>
                       </tr>
                     ) : (
                       resultadosBusqueda.map((c) => {
                         const yaAgregado = candidatosAEvaluar.some((a) => a.id === c.id);
+                        const marcado = marcadosBusqueda.has(c.id);
                         return (
                           <tr
                             key={c.id}
-                            className="border-b border-slate-100 hover:bg-slate-50"
+                            className={marcado ? "bg-accent-soft hover:bg-accent-soft" : undefined}
                           >
-                            <td className="px-3 py-2">
+                            <td>
                               <input
                                 type="checkbox"
                                 disabled={yaAgregado}
-                                checked={marcadosBusqueda.has(c.id)}
+                                checked={marcado}
                                 onChange={() => toggleMarcaBusqueda(c.id)}
-                                className="h-4 w-4 accent-indigo-600"
+                                aria-label={`Seleccionar a ${c.apellido}, ${c.nombre}`}
+                                className="h-4 w-4 rounded border-border-strong bg-surface accent-accent disabled:opacity-40"
                               />
                             </td>
-                            <td className="px-3 py-2 font-mono text-xs">{c.nroCandidato}</td>
-                            <td className="px-3 py-2 font-medium text-slate-900">
-                              {c.apellido}, {c.nombre}
+                            <td className="font-mono text-xs tabular-nums text-muted">
+                              {c.nroCandidato}
+                            </td>
+                            <td className="font-medium text-ink">
+                              <span>
+                                {c.apellido}, {c.nombre}
+                              </span>
                               {yaAgregado && (
-                                <span className="ml-2 rounded bg-emerald-50 px-1.5 py-0.5 text-xs text-emerald-700">
-                                  Agregado
-                                </span>
+                                <span className="badge-success ml-2">Agregado</span>
                               )}
                             </td>
-                            <td className="px-3 py-2 text-slate-600">
+                            <td className="font-mono text-xs tabular-nums text-muted">
                               {c.tipoDocumento} {c.nroDocumento}
                             </td>
-                            <td className="px-3 py-2 text-slate-600">{c.email}</td>
+                            <td className="text-muted">{c.email}</td>
                           </tr>
                         );
                       })
@@ -464,88 +492,102 @@ export default function EvaluacionesPage() {
                 </table>
               </div>
 
-              <div className="mt-4 flex justify-end">
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                <span className="font-mono text-xs tabular-nums text-muted">
+                  {marcadosBusqueda.size} seleccionado(s) en búsqueda
+                </span>
                 <button
                   type="button"
                   onClick={handleAgregarSeleccionados}
-                  className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800"
+                  className="btn-secondary"
                 >
-                  Agregar seleccionados ↓
+                  Agregar seleccionados
                 </button>
               </div>
             </section>
 
-            <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-              <div className="flex items-center justify-between">
-                <h2 className="text-base font-semibold text-slate-900">
-                  Candidatos a evaluar ({candidatosAEvaluar.length})
-                </h2>
+            <section className="panel p-5 sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <h2 className="font-display text-base font-semibold text-ink">
+                    Candidatos a evaluar
+                  </h2>
+                  <span className="badge-accent font-mono tabular-nums">
+                    {candidatosAEvaluar.length}
+                  </span>
+                </div>
                 <button
                   type="button"
                   onClick={handleQuitarSeleccionados}
                   disabled={candidatosAEvaluar.length === 0}
-                  className="rounded-lg border border-rose-300 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-40"
+                  className="btn-danger-outline text-xs"
                 >
                   Quitar seleccionados
                 </button>
               </div>
 
-              <div className="mt-4 overflow-x-auto">
-                <table className="w-full border-collapse text-left text-sm">
+              <div className="table-shell mt-4 overflow-x-auto">
+                <table>
                   <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-600">
-                      <th className="px-3 py-2">Sel.</th>
-                      <th className="px-3 py-2">Nro.</th>
-                      <th className="px-3 py-2">Apellido y Nombre</th>
-                      <th className="px-3 py-2">Documento</th>
+                    <tr>
+                      <th className="w-12">Sel.</th>
+                      <th>Nro.</th>
+                      <th>Apellido y Nombre</th>
+                      <th>Documento</th>
                     </tr>
                   </thead>
                   <tbody>
                     {candidatosAEvaluar.length === 0 ? (
                       <tr>
-                        <td colSpan={4} className="px-3 py-6 text-center text-slate-500">
+                        <td colSpan={4} className="py-8 text-center text-muted">
                           Agregue uno o más candidatos desde la búsqueda superior.
                         </td>
                       </tr>
                     ) : (
-                      candidatosAEvaluar.map((c) => (
-                        <tr key={c.id} className="border-b border-slate-100">
-                          <td className="px-3 py-2">
-                            <input
-                              type="checkbox"
-                              checked={marcadosAEvaluar.has(c.id)}
-                              onChange={() => toggleMarcaAEvaluar(c.id)}
-                              className="h-4 w-4 accent-rose-600"
-                            />
-                          </td>
-                          <td className="px-3 py-2 font-mono text-xs">{c.nroCandidato}</td>
-                          <td className="px-3 py-2 font-medium text-slate-900">
-                            {c.apellido}, {c.nombre}
-                          </td>
-                          <td className="px-3 py-2 text-slate-600">
-                            {c.tipoDocumento} {c.nroDocumento}
-                          </td>
-                        </tr>
-                      ))
+                      candidatosAEvaluar.map((c) => {
+                        const marcado = marcadosAEvaluar.has(c.id);
+                        return (
+                          <tr
+                            key={c.id}
+                            className={marcado ? "bg-danger-soft hover:bg-danger-soft" : undefined}
+                          >
+                            <td>
+                              <input
+                                type="checkbox"
+                                checked={marcado}
+                                onChange={() => toggleMarcaAEvaluar(c.id)}
+                                aria-label={`Marcar para quitar a ${c.apellido}, ${c.nombre}`}
+                                className="h-4 w-4 rounded border-border-strong bg-surface accent-danger"
+                              />
+                            </td>
+                            <td className="font-mono text-xs tabular-nums text-muted">
+                              {c.nroCandidato}
+                            </td>
+                            <td className="font-medium text-ink">
+                              {c.apellido}, {c.nombre}
+                            </td>
+                            <td className="font-mono text-xs tabular-nums text-muted">
+                              {c.tipoDocumento} {c.nroDocumento}
+                            </td>
+                          </tr>
+                        );
+                      })
                     )}
                   </tbody>
                 </table>
               </div>
 
-              <div className="mt-5 flex justify-end gap-3">
-                <Link
-                  href="/dashboard"
-                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
-                >
+              <div className="mt-5 flex flex-wrap justify-end gap-3 border-t border-border pt-5">
+                <Link href="/dashboard" className="btn-secondary">
                   Cancelar
                 </Link>
                 <button
                   type="button"
                   disabled={procesando}
                   onClick={() => void handleAvanzarPaso2()}
-                  className="rounded-lg bg-indigo-600 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                  className="btn-primary"
                 >
-                  {procesando ? "Validando candidatos..." : "Siguiente →"}
+                  {procesando ? "Validando candidatos..." : "Siguiente"}
                 </button>
               </div>
             </section>
@@ -554,23 +596,24 @@ export default function EvaluacionesPage() {
 
         {/* PASO 2 */}
         {paso === 2 && (
-          <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-            <h2 className="text-base font-semibold text-slate-900">
+          <section className="panel p-5 sm:p-6">
+            <h2 className="font-display text-base font-semibold text-ink">
               Selección de función o puesto
             </h2>
-            <p className="mt-1 text-sm text-slate-600">
+            <p className="mt-1 text-sm text-muted">
               El sistema verificará que cada competencia requerida posea al menos un factor activo con 2 o más preguntas activas.
             </p>
 
-            <div className="mt-4 max-w-xl">
-              <label className="block text-xs font-medium text-slate-700">
+            <div className="mt-5 max-w-xl">
+              <label htmlFor="select-puesto" className="label-field">
                 Puesto / Función activa *
               </label>
               <select
+                id="select-puesto"
                 value={idPerfilSeleccionado}
                 disabled={cargandoPuestos || validandoComp}
                 onChange={(e) => void handleSeleccionarPuesto(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                className="input-field"
               >
                 <option value="">-- Seleccione un puesto --</option>
                 {puestos.map((p) => (
@@ -582,32 +625,39 @@ export default function EvaluacionesPage() {
             </div>
 
             {validandoComp && (
-              <p className="mt-4 text-sm text-slate-500">Validando competencias del puesto...</p>
+              <div className="mt-5 flex items-center gap-2.5 text-sm text-muted">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-accent" />
+                <span>Validando competencias del puesto...</span>
+              </div>
             )}
 
             {validacionComp && (
-              <div className="mt-6">
+              <div className="mt-6 space-y-4">
                 <div
-                  className={`rounded-lg border p-3 text-sm ${
-                    validacionComp.evaluable
-                      ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                      : "border-rose-200 bg-rose-50 text-rose-800"
-                  }`}
+                  className={
+                    validacionComp.evaluable ? "alert-success" : "alert-error"
+                  }
                 >
                   {validacionComp.mensaje}
                 </div>
 
-                <h3 className="mt-5 text-sm font-semibold text-slate-800">
-                  Competencias requeridas del puesto ({validacionComp.nombreEmpresa})
-                </h3>
-                <div className="mt-2 overflow-x-auto">
-                  <table className="w-full border-collapse text-left text-sm">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h3 className="font-display text-sm font-semibold text-ink">
+                    Competencias requeridas del puesto ({validacionComp.nombreEmpresa})
+                  </h3>
+                  <span className="font-mono text-xs tabular-nums text-muted">
+                    {validacionComp.competenciasRequeridas.length} competencia(s)
+                  </span>
+                </div>
+
+                <div className="table-shell overflow-x-auto">
+                  <table>
                     <thead>
-                      <tr className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-600">
-                        <th className="px-3 py-2">Código</th>
-                        <th className="px-3 py-2">Competencia</th>
-                        <th className="px-3 py-2">Ponderación mínima</th>
-                        <th className="px-3 py-2">Estado</th>
+                      <tr>
+                        <th>Código</th>
+                        <th>Competencia</th>
+                        <th className="text-right">Ponderación mínima</th>
+                        <th>Estado</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -616,21 +666,21 @@ export default function EvaluacionesPage() {
                           comp.nombreCompetencia
                         );
                         return (
-                          <tr key={comp.id} className="border-b border-slate-100">
-                            <td className="px-3 py-2 font-mono text-xs">{comp.codigoCompetencia}</td>
-                            <td className="px-3 py-2 font-medium text-slate-900">
+                          <tr key={comp.id}>
+                            <td className="font-mono text-xs tabular-nums text-muted">
+                              {comp.codigoCompetencia}
+                            </td>
+                            <td className="font-medium text-ink">
                               {comp.nombreCompetencia}
                             </td>
-                            <td className="px-3 py-2 font-semibold">{comp.puntajeMinimo}</td>
-                            <td className="px-3 py-2">
+                            <td className="text-right font-mono font-medium tabular-nums text-ink">
+                              {comp.puntajeMinimo}
+                            </td>
+                            <td>
                               {noEval ? (
-                                <span className="rounded bg-rose-100 px-2 py-0.5 text-xs font-semibold text-rose-800">
-                                  No evaluable
-                                </span>
+                                <span className="badge-danger">No evaluable</span>
                               ) : (
-                                <span className="rounded bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800">
-                                  Evaluable
-                                </span>
+                                <span className="badge-success">Evaluable</span>
                               )}
                             </td>
                           </tr>
@@ -642,24 +692,24 @@ export default function EvaluacionesPage() {
               </div>
             )}
 
-            <div className="mt-6 flex justify-between">
+            <div className="mt-6 flex flex-wrap justify-between gap-3 border-t border-border pt-5">
               <button
                 type="button"
                 onClick={() => {
                   setError(null);
                   setPaso(1);
                 }}
-                className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+                className="btn-secondary"
               >
-                ← Volver a candidatos
+                Volver a candidatos
               </button>
               <button
                 type="button"
                 disabled={!validacionComp || !validacionComp.evaluable}
                 onClick={handleAvanzarPaso3}
-                className="rounded-lg bg-indigo-600 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                className="btn-primary"
               >
-                Siguiente →
+                Siguiente
               </button>
             </div>
           </section>
@@ -667,60 +717,66 @@ export default function EvaluacionesPage() {
 
         {/* PASO 3 */}
         {paso === 3 && (
-          <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+          <section className="panel p-5 sm:p-6">
             {!evaluacionCreada ? (
               <>
-                <h2 className="text-base font-semibold text-slate-900">
+                <h2 className="font-display text-base font-semibold text-ink">
                   Confirmar generación de evaluación y claves
                 </h2>
-                <p className="mt-1 text-sm text-slate-600">
-                  Puesto: <strong>{validacionComp?.nombrePerfil}</strong> ({validacionComp?.nombreEmpresa}) ·{" "}
-                  {candidatosAEvaluar.length} candidato(s) seleccionado(s).
+                <p className="mt-1 text-sm text-muted">
+                  Puesto:{" "}
+                  <strong className="font-medium text-ink">
+                    {validacionComp?.nombrePerfil}
+                  </strong>{" "}
+                  ({validacionComp?.nombreEmpresa}) ·{" "}
+                  <span className="font-mono tabular-nums text-ink">
+                    {candidatosAEvaluar.length}
+                  </span>{" "}
+                  candidato(s) seleccionado(s).
                 </p>
 
-                <div className="mt-4 overflow-x-auto">
-                  <table className="w-full border-collapse text-left text-sm">
+                <div className="table-shell mt-5 overflow-x-auto">
+                  <table>
                     <thead>
-                      <tr className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-600">
-                        <th className="px-3 py-2">Apellido</th>
-                        <th className="px-3 py-2">Nombre</th>
-                        <th className="px-3 py-2">Tipo Doc.</th>
-                        <th className="px-3 py-2">Nro. Documento</th>
+                      <tr>
+                        <th>Apellido</th>
+                        <th>Nombre</th>
+                        <th>Tipo Doc.</th>
+                        <th>Nro. Documento</th>
                       </tr>
                     </thead>
                     <tbody>
                       {candidatosAEvaluar.map((c) => (
-                        <tr key={c.id} className="border-b border-slate-100">
-                          <td className="px-3 py-2 font-medium">{c.apellido}</td>
-                          <td className="px-3 py-2">{c.nombre}</td>
-                          <td className="px-3 py-2">{c.tipoDocumento}</td>
-                          <td className="px-3 py-2 font-mono text-xs">{c.nroDocumento}</td>
+                        <tr key={c.id}>
+                          <td className="font-medium text-ink">{c.apellido}</td>
+                          <td className="text-ink">{c.nombre}</td>
+                          <td className="text-muted">{c.tipoDocumento}</td>
+                          <td className="font-mono text-xs tabular-nums text-muted">
+                            {c.nroDocumento}
+                          </td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
 
-                <div className="mt-6 flex justify-between">
+                <div className="mt-6 flex flex-wrap justify-between gap-3 border-t border-border pt-5">
                   <button
                     type="button"
                     onClick={() => setPaso(2)}
-                    className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+                    className="btn-secondary"
                   >
-                    ← Volver
+                    Volver
                   </button>
-                  <div className="flex gap-3">
-                    <Link
-                      href="/dashboard"
-                      className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
-                    >
+                  <div className="flex flex-wrap gap-3">
+                    <Link href="/dashboard" className="btn-secondary">
                       Cancelar
                     </Link>
                     <button
                       type="button"
                       disabled={procesando}
                       onClick={() => void handleFinalizarEvaluacion()}
-                      className="rounded-lg bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                      className="btn-primary"
                     >
                       {procesando ? "Generando claves..." : "Finalizar y generar claves"}
                     </button>
@@ -729,60 +785,62 @@ export default function EvaluacionesPage() {
               </>
             ) : (
               <>
-                <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-5">
                   <div>
-                    <span className="rounded bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800">
-                      Evaluación creada: {evaluacionCreada.nroEvaluacion}
+                    <span className="badge-success font-mono tabular-nums">
+                      Evaluación {evaluacionCreada.nroEvaluacion}
                     </span>
-                    <h2 className="mt-2 text-lg font-bold text-slate-900">
+                    <h2 className="mt-2.5 font-display text-lg font-semibold text-ink">
                       Listado de Candidatos y Claves de Ingreso
                     </h2>
-                    <p className="text-sm text-slate-600">
+                    <p className="mt-0.5 text-sm text-muted">
                       {evaluacionCreada.nombrePerfil} — {evaluacionCreada.nombreEmpresa}
+                    </p>
+                    <p className="mt-2 text-xs text-muted">
+                      Archivo sugerido:{" "}
+                      <span className="font-mono text-ink">
+                        {evaluacionCreada.nombreArchivoSugerido}
+                      </span>
                     </p>
                   </div>
                   <button
                     type="button"
                     disabled={exportando}
                     onClick={() => void handleExportarExcel()}
-                    className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                    className="btn-primary"
                   >
                     {exportando ? "Exportando..." : "Exportar a Excel (.xls)"}
                   </button>
                 </div>
 
-                <p className="mt-2 text-xs text-slate-500">
-                  Archivo sugerido: <span className="font-mono">{evaluacionCreada.nombreArchivoSugerido}</span>
-                </p>
-
-                <div className="mt-4 overflow-x-auto">
-                  <table className="w-full border-collapse text-left text-sm">
+                <div className="table-shell mt-5 overflow-x-auto">
+                  <table>
                     <thead>
-                      <tr className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-600">
-                        <th className="px-3 py-2">Apellido</th>
-                        <th className="px-3 py-2">Nombre</th>
-                        <th className="px-3 py-2">Tipo Doc.</th>
-                        <th className="px-3 py-2">Nro. Documento</th>
-                        <th className="px-3 py-2">Clave de Ingreso</th>
-                        <th className="px-3 py-2">Estado</th>
+                      <tr>
+                        <th>Apellido</th>
+                        <th>Nombre</th>
+                        <th>Tipo Doc.</th>
+                        <th>Nro. Documento</th>
+                        <th>Clave de Ingreso</th>
+                        <th>Estado</th>
                       </tr>
                     </thead>
                     <tbody>
                       {evaluacionCreada.candidatos.map((c) => (
-                        <tr key={c.idCuestionario} className="border-b border-slate-100">
-                          <td className="px-3 py-2 font-medium text-slate-900">{c.apellido}</td>
-                          <td className="px-3 py-2">{c.nombre}</td>
-                          <td className="px-3 py-2">{c.tipoDocumento}</td>
-                          <td className="px-3 py-2 font-mono text-xs">{c.nroDocumento}</td>
-                          <td className="px-3 py-2">
-                            <span className="rounded bg-indigo-50 px-2.5 py-1 font-mono text-sm font-bold tracking-wider text-indigo-800">
+                        <tr key={c.idCuestionario}>
+                          <td className="font-medium text-ink">{c.apellido}</td>
+                          <td className="text-ink">{c.nombre}</td>
+                          <td className="text-muted">{c.tipoDocumento}</td>
+                          <td className="font-mono text-xs tabular-nums text-muted">
+                            {c.nroDocumento}
+                          </td>
+                          <td>
+                            <span className="inline-flex items-center rounded border border-accent-border bg-accent-soft px-2.5 py-1 font-mono text-sm font-semibold tracking-[0.14em] tabular-nums text-accent">
                               {c.claveIngreso}
                             </span>
                           </td>
-                          <td className="px-3 py-2">
-                            <span className="rounded bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">
-                              {c.estado}
-                            </span>
+                          <td>
+                            <span className="badge-success">{c.estado}</span>
                           </td>
                         </tr>
                       ))}
@@ -790,18 +848,15 @@ export default function EvaluacionesPage() {
                   </table>
                 </div>
 
-                <div className="mt-6 flex justify-end gap-3">
+                <div className="mt-6 flex flex-wrap justify-end gap-3 border-t border-border pt-5">
                   <button
                     type="button"
                     onClick={handleNuevaEvaluacion}
-                    className="rounded-lg border border-indigo-300 px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50"
+                    className="btn-secondary"
                   >
                     Nueva evaluación
                   </button>
-                  <Link
-                    href="/dashboard"
-                    className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800"
-                  >
+                  <Link href="/dashboard" className="btn-primary">
                     Volver al panel
                   </Link>
                 </div>
@@ -809,7 +864,7 @@ export default function EvaluacionesPage() {
             )}
           </section>
         )}
-      </main>
-    </div>
+      </div>
+    </ConsultorShell>
   );
 }

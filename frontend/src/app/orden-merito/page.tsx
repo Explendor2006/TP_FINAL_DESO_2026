@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { ConsultorShell } from "@/components/ConsultorShell";
 import { ApiError } from "@/lib/api";
 import {
   buscarPuestosOrdenMerito,
@@ -28,8 +28,21 @@ function fmtFecha(iso: string | null): string {
   });
 }
 
+function badgePorEstado(estado: string): string {
+  switch (estado) {
+    case "EN_PROCESO":
+      return "badge-accent";
+    case "COMPLETO":
+      return "badge-success";
+    case "INCOMPLETO":
+    case "SIN_CONTESTAR":
+      return "badge-warning";
+    default:
+      return "badge-neutral";
+  }
+}
+
 export default function OrdenMeritoPage() {
-  const router = useRouter();
   const { session, hydrated } = useAuth();
 
   // Paso 1: búsqueda de puestos
@@ -51,12 +64,6 @@ export default function OrdenMeritoPage() {
   const [reporte, setReporte] = useState<OrdenMeritoDTO | null>(null);
   const [emitiendo, setEmitiendo] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (hydrated && (!session || session.rol !== "CONSULTOR")) {
-      router.replace("/");
-    }
-  }, [hydrated, session, router]);
 
   useEffect(() => {
     if (hydrated && session?.rol === "CONSULTOR") {
@@ -162,47 +169,39 @@ export default function OrdenMeritoPage() {
     }
   };
 
-  if (!hydrated || !session || session.rol !== "CONSULTOR") {
-    return (
-      <div className="flex min-h-screen items-center justify-center text-sm text-slate-600">
-        Verificando sesión...
-      </div>
-    );
-  }
-
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="border-b border-slate-200 bg-white print:hidden">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-          <div>
-            <span className="rounded bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700">
-              CU 28 — Emitir Orden de Mérito
-            </span>
-            <h1 className="mt-1 text-lg font-bold text-slate-900">
-              Reporte de Orden de Mérito por Puesto
-            </h1>
-          </div>
-          <Link
-            href="/dashboard"
-            className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
-          >
+    <ConsultorShell
+      title="Reporte de Orden de Mérito por Puesto"
+      description="Consulte puestos, seleccione las evaluaciones incluidas y emita el ranking por criterio."
+      maxWidth="6xl"
+      hideHeaderOnPrint
+      actions={
+        <div className="flex items-center gap-2.5">
+          <span className="badge-accent font-mono tabular-nums">CU 28</span>
+          <Link href="/dashboard" className="btn-secondary">
             Volver al panel
           </Link>
         </div>
-      </header>
-
-      <main className="mx-auto max-w-6xl space-y-6 px-6 py-8">
+      }
+    >
+      <div className="space-y-6">
         {error && (
-          <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 print:hidden">
+          <div className="alert-error print:hidden" role="alert">
             {error}
           </div>
         )}
 
         {/* Buscador de puestos */}
-        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm print:hidden">
-          <h2 className="text-base font-semibold text-slate-900">
-            1. Buscar y seleccionar puesto
-          </h2>
+        <section className="panel p-5 sm:p-6 print:hidden">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-display text-base font-semibold text-ink">
+              1. Buscar y seleccionar puesto
+            </h2>
+            <span className="badge-neutral font-mono tabular-nums">
+              {puestos.length} puestos
+            </span>
+          </div>
+
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -211,92 +210,109 @@ export default function OrdenMeritoPage() {
             className="mt-4 grid gap-4 sm:grid-cols-4"
           >
             <div>
-              <label className="block text-xs font-medium text-slate-700">Código</label>
+              <label htmlFor="om-codigo" className="label-field">
+                Código
+              </label>
               <input
+                id="om-codigo"
                 type="text"
                 value={codigo}
                 onChange={(e) => setCodigo(e.target.value)}
                 placeholder="Ej. PUE-DEV"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="input-field font-mono"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700">Nombre del puesto</label>
+              <label htmlFor="om-nombre" className="label-field">
+                Nombre del puesto
+              </label>
               <input
+                id="om-nombre"
                 type="text"
                 value={nombre}
                 onChange={(e) => setNombre(e.target.value)}
                 placeholder="Ej. DESARROLLADOR"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="input-field"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700">Empresa</label>
+              <label htmlFor="om-empresa" className="label-field">
+                Empresa
+              </label>
               <input
+                id="om-empresa"
                 type="text"
                 value={empresa}
                 onChange={(e) => setEmpresa(e.target.value)}
                 placeholder="Ej. TECHCORP"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="input-field"
               />
             </div>
             <div className="flex items-end">
               <button
                 type="submit"
                 disabled={buscando}
-                className="w-full rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                className="btn-primary w-full"
               >
                 {buscando ? "Buscando..." : "Buscar"}
               </button>
             </div>
           </form>
 
-          <div className="mt-5 overflow-x-auto">
-            <table className="w-full border-collapse text-left text-sm">
+          <div className="table-shell mt-5 overflow-x-auto">
+            <table>
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-600">
-                  <th className="px-3 py-2">Sel.</th>
-                  <th className="px-3 py-2">Código</th>
-                  <th className="px-3 py-2">Nombre del Puesto</th>
-                  <th className="px-3 py-2">Empresa</th>
-                  <th className="px-3 py-2 text-right">Candidatos</th>
-                  <th className="px-3 py-2 text-right">Ev. Completas</th>
+                <tr>
+                  <th className="w-12">Sel.</th>
+                  <th>Código</th>
+                  <th>Nombre del puesto</th>
+                  <th>Empresa</th>
+                  <th className="text-right">Candidatos</th>
+                  <th className="text-right">Ev. completas</th>
                 </tr>
               </thead>
               <tbody>
                 {puestos.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-3 py-6 text-center text-slate-500">
+                    <td colSpan={6} className="py-8 text-center text-muted">
                       Sin puestos para mostrar.
                     </td>
                   </tr>
                 ) : (
-                  puestos.map((p) => (
-                    <tr
-                      key={p.idPerfil}
-                      onClick={() => setIdPerfilSel(p.idPerfil)}
-                      className={`cursor-pointer border-b border-slate-100 hover:bg-slate-50 ${
-                        idPerfilSel === p.idPerfil ? "bg-indigo-50/70" : ""
-                      }`}
-                    >
-                      <td className="px-3 py-2">
-                        <input
-                          type="radio"
-                          name="puestoSel"
-                          checked={idPerfilSel === p.idPerfil}
-                          onChange={() => setIdPerfilSel(p.idPerfil)}
-                          className="h-4 w-4 accent-indigo-600"
-                        />
-                      </td>
-                      <td className="px-3 py-2 font-mono text-xs">{p.codigo}</td>
-                      <td className="px-3 py-2 font-medium text-slate-900">{p.nombre}</td>
-                      <td className="px-3 py-2 text-slate-600">{p.nombreEmpresa}</td>
-                      <td className="px-3 py-2 text-right font-semibold">{p.cantidadCandidatos}</td>
-                      <td className="px-3 py-2 text-right font-semibold text-emerald-700">
-                        {p.evaluacionesCompletas}
-                      </td>
-                    </tr>
-                  ))
+                  puestos.map((p) => {
+                    const selected = idPerfilSel === p.idPerfil;
+                    return (
+                      <tr
+                        key={p.idPerfil}
+                        onClick={() => setIdPerfilSel(p.idPerfil)}
+                        className={`cursor-pointer ${
+                          selected ? "bg-accent-soft hover:bg-accent-soft" : ""
+                        }`}
+                      >
+                        <td>
+                          <input
+                            type="radio"
+                            name="puestoSel"
+                            checked={selected}
+                            onChange={() => setIdPerfilSel(p.idPerfil)}
+                            aria-label={`Seleccionar puesto ${p.nombre}`}
+                            className="h-4 w-4 accent-accent"
+                          />
+                        </td>
+                        <td className="font-mono text-xs tabular-nums text-muted">
+                          {p.codigo}
+                        </td>
+                        <td className="font-medium text-ink">{p.nombre}</td>
+                        <td className="text-muted">{p.nombreEmpresa}</td>
+                        <td className="text-right font-mono font-medium tabular-nums text-ink">
+                          {p.cantidadCandidatos}
+                        </td>
+                        <td className="text-right font-mono font-medium tabular-nums text-success">
+                          {p.evaluacionesCompletas}
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
@@ -307,22 +323,22 @@ export default function OrdenMeritoPage() {
               type="button"
               disabled={cargandoEvals}
               onClick={() => void handleCargarEvaluaciones()}
-              className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+              className="btn-primary"
             >
-              {cargandoEvals ? "Cargando evaluaciones..." : "Emitir el orden de mérito →"}
+              {cargandoEvals ? "Cargando evaluaciones..." : "Emitir el orden de mérito"}
             </button>
           </div>
         </section>
 
         {/* Selector de evaluaciones y criterio Strategy */}
         {evaluaciones.length > 0 && (
-          <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm print:hidden">
-            <h2 className="text-base font-semibold text-slate-900">
+          <section className="panel p-5 sm:p-6 print:hidden">
+            <h2 className="font-display text-base font-semibold text-ink">
               2. Seleccionar evaluaciones y criterio de ordenamiento
             </h2>
 
-            <div className="mt-4 flex flex-wrap items-center gap-6">
-              <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-indigo-800">
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
+              <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium text-ink">
                 <input
                   type="checkbox"
                   checked={todasEvaluaciones}
@@ -335,60 +351,79 @@ export default function OrdenMeritoPage() {
                       setIdsEvalSel(new Set());
                     }
                   }}
-                  className="h-4 w-4 accent-indigo-600"
+                  className="h-4 w-4 rounded border-border-strong bg-surface accent-accent"
                 />
-                TODAS las evaluaciones ({evaluaciones.length})
+                <span>
+                  TODAS las evaluaciones{" "}
+                  <span className="font-mono text-xs tabular-nums text-muted">
+                    ({evaluaciones.length})
+                  </span>
+                </span>
               </label>
 
-              <div className="flex items-center gap-2">
-                <label className="text-xs font-semibold text-slate-700">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <label
+                  htmlFor="select-criterio"
+                  className="text-xs font-medium text-muted"
+                >
                   Criterio (Strategy):
                 </label>
                 <select
+                  id="select-criterio"
                   value={criterio}
                   onChange={(e) => setCriterio(e.target.value as CriterioOrdenMerito)}
-                  className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+                  className="input-field w-auto min-w-[280px]"
                 >
-                  <option value="PUNTAJE_TOTAL">Puntaje total obtenido (Estándar CU 28)</option>
-                  <option value="PORCENTAJE_LOGRO">Porcentaje promedio de logro sobre mínimos</option>
+                  <option value="PUNTAJE_TOTAL">
+                    Puntaje total obtenido (Estándar CU 28)
+                  </option>
+                  <option value="PORCENTAJE_LOGRO">
+                    Porcentaje promedio de logro sobre mínimos
+                  </option>
                 </select>
               </div>
             </div>
 
-            <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {evaluaciones.map((ev) => (
-                <label
-                  key={ev.idEvaluacion}
-                  className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm ${
-                    todasEvaluaciones || idsEvalSel.has(ev.idEvaluacion)
-                      ? "border-indigo-300 bg-indigo-50/50"
-                      : "border-slate-200"
-                  }`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={todasEvaluaciones || idsEvalSel.has(ev.idEvaluacion)}
-                    onChange={() => toggleEvaluacion(ev.idEvaluacion)}
-                    className="mt-1 h-4 w-4 accent-indigo-600"
-                  />
-                  <div>
-                    <p className="font-mono text-xs font-bold text-slate-900">
-                      {ev.nroEvaluacion}
-                    </p>
-                    <p className="text-xs text-slate-500">
-                      {fmtFecha(ev.fechaCreacion)} · {ev.cantidadCandidatos} cand. ({ev.evaluacionesCompletas} comp.)
-                    </p>
-                  </div>
-                </label>
-              ))}
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {evaluaciones.map((ev) => {
+                const checked = todasEvaluaciones || idsEvalSel.has(ev.idEvaluacion);
+                return (
+                  <label
+                    key={ev.idEvaluacion}
+                    className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3.5 text-sm transition-colors ${
+                      checked
+                        ? "border-accent bg-accent-soft ring-1 ring-accent"
+                        : "border-border bg-surface hover:border-border-strong hover:bg-elevated"
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleEvaluacion(ev.idEvaluacion)}
+                      className="mt-0.5 h-4 w-4 rounded border-border-strong bg-surface accent-accent"
+                    />
+                    <div className="min-w-0">
+                      <p className="font-mono text-xs font-medium tabular-nums text-ink">
+                        {ev.nroEvaluacion}
+                      </p>
+                      <p className="mt-1 font-mono text-xs tabular-nums text-muted">
+                        {fmtFecha(ev.fechaCreacion)}
+                      </p>
+                      <p className="mt-0.5 text-xs text-muted tabular-nums">
+                        {ev.cantidadCandidatos} cand. · {ev.evaluacionesCompletas} comp.
+                      </p>
+                    </div>
+                  </label>
+                );
+              })}
             </div>
 
-            <div className="mt-5 flex justify-end">
+            <div className="mt-5 flex justify-end border-t border-border pt-5">
               <button
                 type="button"
                 disabled={emitiendo}
                 onClick={() => void handleEmitirReporte()}
-                className="rounded-lg bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                className="btn-primary"
               >
                 {emitiendo ? "Generando reporte..." : "Generar Orden de Mérito"}
               </button>
@@ -398,25 +433,38 @@ export default function OrdenMeritoPage() {
 
         {/* Reporte emitido */}
         {reporte && (
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm print:border-0 print:p-0 print:shadow-none">
-            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
+          <section className="panel p-5 sm:p-6 print:rounded-none print:border-0 print:bg-white print:p-0 print:text-slate-900">
+            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-4 print:border-slate-300">
               <div>
-                <h2 className="text-xl font-bold text-slate-900">
+                <h2 className="font-display text-xl font-semibold text-ink print:text-slate-900">
                   Orden de Mérito — {reporte.nombrePerfil}
                 </h2>
-                <p className="mt-1 text-sm text-slate-600">
-                  Empresa: <strong>{reporte.nombreEmpresa}</strong> · Código:{" "}
-                  <span className="font-mono">{reporte.codigoPerfil}</span>
+                <p className="mt-1 text-sm text-muted print:text-slate-700">
+                  Empresa:{" "}
+                  <strong className="font-medium text-ink print:text-slate-900">
+                    {reporte.nombreEmpresa}
+                  </strong>{" "}
+                  · Código:{" "}
+                  <span className="font-mono text-ink print:text-slate-900">
+                    {reporte.codigoPerfil}
+                  </span>
                 </p>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Evaluaciones incluidas: <strong>{reporte.evaluacionesIncluidas}</strong> · Fecha de emisión:{" "}
-                  {fmtFecha(reporte.fechaEmision)} · Criterio: {reporte.descripcionCriterio}
+                <p className="mt-1 text-xs text-muted print:text-slate-600">
+                  Evaluaciones incluidas:{" "}
+                  <strong className="font-mono font-medium text-ink print:text-slate-900">
+                    {reporte.evaluacionesIncluidas}
+                  </strong>{" "}
+                  · Fecha de emisión:{" "}
+                  <span className="font-mono tabular-nums">
+                    {fmtFecha(reporte.fechaEmision)}
+                  </span>{" "}
+                  · Criterio: {reporte.descripcionCriterio}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 print:hidden"
+                className="btn-secondary print:hidden"
               >
                 Imprimir reporte
               </button>
@@ -424,56 +472,67 @@ export default function OrdenMeritoPage() {
 
             {/* Grilla 1: Orden de Mérito (Aprobados) */}
             <div className="mt-6">
-              <h3 className="text-sm font-bold text-emerald-800">
-                1. Orden de Mérito — Candidatos que alcanzaron todas las ponderaciones mínimas (
-                {reporte.ordenDeMerito.length})
-              </h3>
-              <div className="mt-2 overflow-x-auto">
-                <table className="w-full border-collapse text-left text-xs sm:text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-display text-sm font-semibold text-success print:text-slate-900">
+                  1. Orden de Mérito — Candidatos que alcanzaron todas las ponderaciones mínimas
+                </h3>
+                <span className="badge-success font-mono tabular-nums">
+                  {reporte.ordenDeMerito.length}
+                </span>
+              </div>
+              <div className="table-shell mt-2.5 overflow-x-auto print:overflow-visible print:rounded-none print:border-slate-300 print:bg-white">
+                <table>
                   <thead>
-                    <tr className="border-b border-slate-200 bg-emerald-50 text-xs uppercase text-emerald-900">
-                      <th className="px-3 py-2">#</th>
-                      <th className="px-3 py-2">Documento</th>
-                      <th className="px-3 py-2">Apellido y Nombre</th>
-                      <th className="px-3 py-2 text-right">Puntaje</th>
-                      <th className="px-3 py-2 text-right">% Logro</th>
-                      <th className="px-3 py-2">Fecha Inicio</th>
-                      <th className="px-3 py-2">Fecha Fin</th>
-                      <th className="px-3 py-2 text-right">Accesos</th>
+                    <tr className="print:bg-slate-100 print:text-slate-800">
+                      <th className="w-12">#</th>
+                      <th>Documento</th>
+                      <th>Apellido y Nombre</th>
+                      <th className="text-right">Puntaje</th>
+                      <th className="text-right">% Logro</th>
+                      <th>Fecha inicio</th>
+                      <th>Fecha fin</th>
+                      <th className="text-right">Accesos</th>
                     </tr>
                   </thead>
                   <tbody>
                     {reporte.ordenDeMerito.length === 0 ? (
                       <tr>
-                        <td colSpan={8} className="px-3 py-4 text-center text-slate-500">
+                        <td
+                          colSpan={8}
+                          className="py-6 text-center text-muted print:text-slate-600"
+                        >
                           Ningún candidato alcanzó todas las ponderaciones mínimas requeridas.
                         </td>
                       </tr>
                     ) : (
                       reporte.ordenDeMerito.map((c) => (
-                        <tr key={c.idCuestionario} className="border-b border-slate-100">
-                          <td className="px-3 py-2 font-bold text-emerald-700">{c.posicion}</td>
-                          <td className="px-3 py-2 font-mono text-xs">
+                        <tr key={c.idCuestionario} className="print:border-slate-200">
+                          <td className="font-mono font-semibold tabular-nums text-success print:text-slate-900">
+                            {c.posicion}
+                          </td>
+                          <td className="font-mono text-xs tabular-nums text-muted print:text-slate-700">
                             {c.tipoDocumento} {c.nroDocumento}
                           </td>
-                          <td className="px-3 py-2 font-medium text-slate-900">
+                          <td className="font-medium text-ink print:text-slate-900">
                             {c.apellido}, {c.nombre}
                           </td>
-                          <td className="px-3 py-2 text-right font-bold text-slate-900">
+                          <td className="text-right font-mono font-semibold tabular-nums text-ink print:text-slate-900">
                             {c.puntajeObtenido?.toFixed(2) ?? "—"}
                           </td>
-                          <td className="px-3 py-2 text-right text-slate-700">
+                          <td className="text-right font-mono tabular-nums text-muted print:text-slate-700">
                             {c.porcentajeLogroPromedio != null
                               ? `${c.porcentajeLogroPromedio.toFixed(1)}%`
                               : "—"}
                           </td>
-                          <td className="px-3 py-2 text-xs text-slate-600">
+                          <td className="font-mono text-xs tabular-nums text-muted print:text-slate-600">
                             {fmtFecha(c.fechaInicio)}
                           </td>
-                          <td className="px-3 py-2 text-xs text-slate-600">
+                          <td className="font-mono text-xs tabular-nums text-muted print:text-slate-600">
                             {fmtFecha(c.fechaFin)}
                           </td>
-                          <td className="px-3 py-2 text-right">{c.cantidadAccesos}</td>
+                          <td className="text-right font-mono tabular-nums text-ink print:text-slate-900">
+                            {c.cantidadAccesos}
+                          </td>
                         </tr>
                       ))
                     )}
@@ -484,54 +543,63 @@ export default function OrdenMeritoPage() {
 
             {/* Grilla 2: Completos sin mínimos */}
             <div className="mt-8">
-              <h3 className="text-sm font-bold text-amber-800">
-                2. Cuestionarios completos que NO alcanzaron las ponderaciones mínimas (
-                {reporte.completosSinMinimos.length})
-              </h3>
-              <div className="mt-2 overflow-x-auto">
-                <table className="w-full border-collapse text-left text-xs sm:text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-display text-sm font-semibold text-warning print:text-slate-900">
+                  2. Cuestionarios completos que NO alcanzaron las ponderaciones mínimas
+                </h3>
+                <span className="badge-warning font-mono tabular-nums">
+                  {reporte.completosSinMinimos.length}
+                </span>
+              </div>
+              <div className="table-shell mt-2.5 overflow-x-auto print:overflow-visible print:rounded-none print:border-slate-300 print:bg-white">
+                <table>
                   <thead>
-                    <tr className="border-b border-slate-200 bg-amber-50 text-xs uppercase text-amber-900">
-                      <th className="px-3 py-2">Documento</th>
-                      <th className="px-3 py-2">Apellido y Nombre</th>
-                      <th className="px-3 py-2 text-right">Puntaje</th>
-                      <th className="px-3 py-2 text-right">% Logro</th>
-                      <th className="px-3 py-2">Fecha Inicio</th>
-                      <th className="px-3 py-2">Fecha Fin</th>
-                      <th className="px-3 py-2 text-right">Accesos</th>
+                    <tr className="print:bg-slate-100 print:text-slate-800">
+                      <th>Documento</th>
+                      <th>Apellido y Nombre</th>
+                      <th className="text-right">Puntaje</th>
+                      <th className="text-right">% Logro</th>
+                      <th>Fecha inicio</th>
+                      <th>Fecha fin</th>
+                      <th className="text-right">Accesos</th>
                     </tr>
                   </thead>
                   <tbody>
                     {reporte.completosSinMinimos.length === 0 ? (
                       <tr>
-                        <td colSpan={7} className="px-3 py-4 text-center text-slate-500">
+                        <td
+                          colSpan={7}
+                          className="py-6 text-center text-muted print:text-slate-600"
+                        >
                           Sin candidatos en esta categoría.
                         </td>
                       </tr>
                     ) : (
                       reporte.completosSinMinimos.map((c) => (
-                        <tr key={c.idCuestionario} className="border-b border-slate-100">
-                          <td className="px-3 py-2 font-mono text-xs">
+                        <tr key={c.idCuestionario} className="print:border-slate-200">
+                          <td className="font-mono text-xs tabular-nums text-muted print:text-slate-700">
                             {c.tipoDocumento} {c.nroDocumento}
                           </td>
-                          <td className="px-3 py-2 font-medium text-slate-900">
+                          <td className="font-medium text-ink print:text-slate-900">
                             {c.apellido}, {c.nombre}
                           </td>
-                          <td className="px-3 py-2 text-right font-semibold">
+                          <td className="text-right font-mono font-semibold tabular-nums text-ink print:text-slate-900">
                             {c.puntajeObtenido?.toFixed(2) ?? "—"}
                           </td>
-                          <td className="px-3 py-2 text-right text-slate-700">
+                          <td className="text-right font-mono tabular-nums text-muted print:text-slate-700">
                             {c.porcentajeLogroPromedio != null
                               ? `${c.porcentajeLogroPromedio.toFixed(1)}%`
                               : "—"}
                           </td>
-                          <td className="px-3 py-2 text-xs text-slate-600">
+                          <td className="font-mono text-xs tabular-nums text-muted print:text-slate-600">
                             {fmtFecha(c.fechaInicio)}
                           </td>
-                          <td className="px-3 py-2 text-xs text-slate-600">
+                          <td className="font-mono text-xs tabular-nums text-muted print:text-slate-600">
                             {fmtFecha(c.fechaFin)}
                           </td>
-                          <td className="px-3 py-2 text-right">{c.cantidadAccesos}</td>
+                          <td className="text-right font-mono tabular-nums text-ink print:text-slate-900">
+                            {c.cantidadAccesos}
+                          </td>
                         </tr>
                       ))
                     )}
@@ -542,50 +610,59 @@ export default function OrdenMeritoPage() {
 
             {/* Grilla 3: Otros estados */}
             <div className="mt-8">
-              <h3 className="text-sm font-bold text-slate-700">
-                3. Resto de candidatos agrupados por estado del cuestionario (
-                {reporte.otrosEstados.length})
-              </h3>
-              <div className="mt-2 overflow-x-auto">
-                <table className="w-full border-collapse text-left text-xs sm:text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-display text-sm font-semibold text-ink print:text-slate-900">
+                  3. Resto de candidatos agrupados por estado del cuestionario
+                </h3>
+                <span className="badge-neutral font-mono tabular-nums">
+                  {reporte.otrosEstados.length}
+                </span>
+              </div>
+              <div className="table-shell mt-2.5 overflow-x-auto print:overflow-visible print:rounded-none print:border-slate-300 print:bg-white">
+                <table>
                   <thead>
-                    <tr className="border-b border-slate-200 bg-slate-100 text-xs uppercase text-slate-700">
-                      <th className="px-3 py-2">Documento</th>
-                      <th className="px-3 py-2">Apellido y Nombre</th>
-                      <th className="px-3 py-2">Estado</th>
-                      <th className="px-3 py-2">Fecha Inicio</th>
-                      <th className="px-3 py-2">Último Ingreso</th>
-                      <th className="px-3 py-2 text-right">Accesos</th>
+                    <tr className="print:bg-slate-100 print:text-slate-800">
+                      <th>Documento</th>
+                      <th>Apellido y Nombre</th>
+                      <th>Estado</th>
+                      <th>Fecha inicio</th>
+                      <th>Último ingreso</th>
+                      <th className="text-right">Accesos</th>
                     </tr>
                   </thead>
                   <tbody>
                     {reporte.otrosEstados.length === 0 ? (
                       <tr>
-                        <td colSpan={6} className="px-3 py-4 text-center text-slate-500">
+                        <td
+                          colSpan={6}
+                          className="py-6 text-center text-muted print:text-slate-600"
+                        >
                           Sin candidatos pendientes o incompletos.
                         </td>
                       </tr>
                     ) : (
                       reporte.otrosEstados.map((c) => (
-                        <tr key={c.idCuestionario} className="border-b border-slate-100">
-                          <td className="px-3 py-2 font-mono text-xs">
+                        <tr key={c.idCuestionario} className="print:border-slate-200">
+                          <td className="font-mono text-xs tabular-nums text-muted print:text-slate-700">
                             {c.tipoDocumento} {c.nroDocumento}
                           </td>
-                          <td className="px-3 py-2 font-medium text-slate-900">
+                          <td className="font-medium text-ink print:text-slate-900">
                             {c.apellido}, {c.nombre}
                           </td>
-                          <td className="px-3 py-2">
-                            <span className="rounded bg-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-800">
+                          <td>
+                            <span className={`${badgePorEstado(c.estado)} font-mono`}>
                               {c.estado}
                             </span>
                           </td>
-                          <td className="px-3 py-2 text-xs text-slate-600">
+                          <td className="font-mono text-xs tabular-nums text-muted print:text-slate-600">
                             {fmtFecha(c.fechaInicio)}
                           </td>
-                          <td className="px-3 py-2 text-xs text-slate-600">
+                          <td className="font-mono text-xs tabular-nums text-muted print:text-slate-600">
                             {fmtFecha(c.fechaUltimoIngreso)}
                           </td>
-                          <td className="px-3 py-2 text-right">{c.cantidadAccesos}</td>
+                          <td className="text-right font-mono tabular-nums text-ink print:text-slate-900">
+                            {c.cantidadAccesos}
+                          </td>
                         </tr>
                       ))
                     )}
@@ -595,7 +672,7 @@ export default function OrdenMeritoPage() {
             </div>
           </section>
         )}
-      </main>
-    </div>
+      </div>
+    </ConsultorShell>
   );
 }
