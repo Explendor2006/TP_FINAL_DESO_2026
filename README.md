@@ -3,11 +3,13 @@
 Trabajo Práctico Final — **Desarrollo de Software (2026)**  
 UTN Facultad Regional Santa Fe — Ingeniería en Sistemas de Información
 
-## Integrantes — Grupo 26
+## Integrantes — Grupo 26 (DESO 2026)
 
 - Fabricio Mangioni
 - Thiago Beutel
 - Franco Chiani
+
+> Los diagramas incluidos en `docs/diagramas/` corresponden al diseño elaborado previamente en la cátedra de Diseño de Sistemas (`Grupo 16`).
 
 ## Estructura del Repositorio
 
@@ -17,7 +19,7 @@ TP_FINAL_DESO_2026/
 ├── frontend/            # Frontend — Next.js 15 + TypeScript + Tailwind CSS
 ├── db/                  # Scripts SQL de creación de tablas (01_schema.sql) y seed (02_seed.sql)
 ├── docs/
-│   └── diagramas/       # Diagramas de Diseño de Sistemas (Clases, DER, Despliegue y Secuencia)
+│   └── diagramas/       # Diagramas de Diseño de Sistemas (Grupo 16: Clases, DER, Despliegue y Secuencia)
 ├── docker-compose.yml   # Contenedor PostgreSQL 16 listo para desarrollo local
 ├── .gitignore
 └── README.md
